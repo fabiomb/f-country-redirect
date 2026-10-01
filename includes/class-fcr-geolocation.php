@@ -26,21 +26,35 @@ class FCR_Geolocation {
 	private static $memo = array();
 
 	/**
-	 * Build the provider selected in settings.
+	 * Build the provider selected in settings (or the given one).
 	 *
+	 * @param string|null $key Provider key; defaults to the 'provider' setting.
 	 * @return FCR_Provider
 	 */
-	public static function provider() {
-		$provider = FCR_Settings::get( 'provider', 'ipinfo_api' );
+	public static function provider( $key = null ) {
+		$provider = null === $key ? FCR_Settings::get( 'provider', 'ipinfo_api' ) : $key;
 
 		switch ( $provider ) {
 			case 'ipinfo_local':
 			case 'maxmind_local':
 				return new FCR_Provider_Local();
+			case 'server_header':
+				return new FCR_Provider_Server_Header();
 			case 'ipinfo_api':
 			default:
 				return new FCR_Provider_Ipinfo_Api( FCR_Settings::get( 'ipinfo_token' ) );
 		}
+	}
+
+	/**
+	 * Key of the provider that resolves IPs: the selected one or, for 'server_header',
+	 * its fallback (null when it has none).
+	 *
+	 * @return string|null
+	 */
+	public static function ip_provider_key() {
+		$key = (string) FCR_Settings::get( 'provider', 'ipinfo_api' );
+		return 'server_header' === $key ? FCR_Provider_Server_Header::fallback_key() : $key;
 	}
 
 	/**
@@ -293,6 +307,20 @@ class FCR_Geolocation {
 			return $simulated; // Bypass IP lookup and caching while testing.
 		}
 
+		$provider_key = (string) FCR_Settings::get( 'provider', 'ipinfo_api' );
+		if ( 'server_header' === $provider_key ) {
+			// The web server / CDN already resolved the country of this request: free, no
+			// IP and no cache. Without a value, the fallback provider resolves the IP below.
+			$country = FCR_Provider_Server_Header::country();
+			if ( $country ) {
+				return $country;
+			}
+			$provider_key = FCR_Provider_Server_Header::fallback_key();
+			if ( null === $provider_key ) {
+				return null;
+			}
+		}
+
 		if ( null === $ip ) {
 			$ip = self::get_client_ip();
 		}
@@ -300,8 +328,7 @@ class FCR_Geolocation {
 			return null;
 		}
 
-		$provider_key = (string) FCR_Settings::get( 'provider', 'ipinfo_api' );
-		$memo_key     = $provider_key . '|' . $ip;
+		$memo_key = $provider_key . '|' . $ip;
 		if ( ! isset( self::$memo[ $memo_key ] ) ) {
 			$country                 = self::cached_lookup( $provider_key, $ip );
 			self::$memo[ $memo_key ] = null === $country ? '' : $country;
@@ -323,7 +350,7 @@ class FCR_Geolocation {
 		$local        = in_array( $provider_key, array( 'ipinfo_local', 'maxmind_local' ), true );
 
 		if ( $ttl <= 0 || ( $local && ! $object_cache ) ) {
-			return self::provider()->lookup( $ip );
+			return self::provider( $provider_key )->lookup( $ip );
 		}
 
 		$cache_key = self::cache_key( $provider_key, $ip );
@@ -338,7 +365,7 @@ class FCR_Geolocation {
 			return '' === $cached ? null : $cached;
 		}
 
-		$provider = self::provider();
+		$provider = self::provider( $provider_key );
 		$country  = $provider->lookup( $ip );
 		$failed   = $provider instanceof FCR_Provider_Error_Aware && null !== $provider->last_error();
 

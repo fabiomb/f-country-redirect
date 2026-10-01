@@ -138,12 +138,13 @@ class FCR_Local_Db {
 	}
 
 	/**
-	 * Active local source implied by the selected provider.
+	 * Active local source implied by the selected provider (or the fallback of the
+	 * server / CDN provider).
 	 *
-	 * @return string|null 'ipinfo' | 'maxmind' | null (API-only).
+	 * @return string|null 'ipinfo' | 'maxmind' | null (no local database).
 	 */
 	public static function active_source() {
-		switch ( FCR_Settings::get( 'provider' ) ) {
+		switch ( FCR_Geolocation::ip_provider_key() ) {
 			case 'ipinfo_local':
 				return 'ipinfo';
 			case 'maxmind_local':

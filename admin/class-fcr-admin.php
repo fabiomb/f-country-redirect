@@ -123,8 +123,22 @@ class FCR_Admin {
 		check_admin_referer( 'fcr_settings' );
 
 		$provider = isset( $_POST['provider'] ) ? sanitize_key( wp_unslash( $_POST['provider'] ) ) : 'ipinfo_api';
-		if ( ! in_array( $provider, array( 'ipinfo_api', 'ipinfo_local', 'maxmind_local' ), true ) ) {
+		if ( ! in_array( $provider, array( 'ipinfo_api', 'ipinfo_local', 'maxmind_local', 'server_header' ), true ) ) {
 			$provider = 'ipinfo_api';
+		}
+
+		// Server / CDN provider: an invalid variable name is rejected (the previous one is kept).
+		$notice     = 'saved';
+		$server_var = isset( $_POST['server_country_var'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['server_country_var'] ) ) ) : '';
+		if ( '' === $server_var ) {
+			$server_var = FCR_Provider_Server_Header::DEFAULT_VAR;
+		} elseif ( ! FCR_Provider_Server_Header::is_valid_var( $server_var ) ) {
+			$server_var = FCR_Provider_Server_Header::server_var();
+			$notice     = 'invalid_server_var';
+		}
+		$fallback = isset( $_POST['server_header_fallback'] ) ? sanitize_key( wp_unslash( $_POST['server_header_fallback'] ) ) : 'none';
+		if ( ! in_array( $fallback, FCR_Provider_Server_Header::FALLBACKS, true ) ) {
+			$fallback = 'none';
 		}
 
 		// Trusted proxies: keep only valid IPs/CIDRs, one per line.
@@ -132,25 +146,27 @@ class FCR_Admin {
 		$proxies = implode( "\n", FCR_Geolocation::parse_ip_list( $proxies ) );
 
 		$data = array(
-			'enabled'               => ! empty( $_POST['enabled'] ),
-			'provider'              => $provider,
-			'ipinfo_token'          => isset( $_POST['ipinfo_token'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_token'] ) ) : '',
-			'ipinfo_file'           => isset( $_POST['ipinfo_file'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_file'] ) ) : 'country_asn.mmdb',
-			'maxmind_license_key'   => isset( $_POST['maxmind_license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_license_key'] ) ) : '',
-			'maxmind_edition'       => isset( $_POST['maxmind_edition'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_edition'] ) ) : 'GeoLite2-Country',
-			'cache_mode'            => isset( $_POST['cache_mode'] ) && 'client' === $_POST['cache_mode'] ? 'client' : 'server',
-			'anti_flicker'          => ! empty( $_POST['anti_flicker'] ),
-			'anti_flicker_timeout'  => isset( $_POST['anti_flicker_timeout'] ) ? max( 300, min( 5000, absint( $_POST['anti_flicker_timeout'] ) ) ) : 1500,
-			'cache_ttl'             => isset( $_POST['cache_ttl'] ) ? max( 0, absint( $_POST['cache_ttl'] ) ) : 3600,
-			'trust_proxy'           => ! empty( $_POST['trust_proxy'] ),
-			'trusted_proxies'       => $proxies,
-			'trust_private_proxies' => ! empty( $_POST['trust_private_proxies'] ),
-			'trust_cloudflare'      => ! empty( $_POST['trust_cloudflare'] ),
-			'skip_logged_in'        => ! empty( $_POST['skip_logged_in'] ),
-			'skip_bots'             => ! empty( $_POST['skip_bots'] ),
-			'redirect_status'       => isset( $_POST['redirect_status'] ) && '301' === (string) $_POST['redirect_status'] ? 301 : 302,
-			'preserve_query'        => ! empty( $_POST['preserve_query'] ),
-			'test_mode'             => ! empty( $_POST['test_mode'] ),
+			'enabled'                => ! empty( $_POST['enabled'] ),
+			'provider'               => $provider,
+			'server_country_var'     => $server_var,
+			'server_header_fallback' => $fallback,
+			'ipinfo_token'           => isset( $_POST['ipinfo_token'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_token'] ) ) : '',
+			'ipinfo_file'            => isset( $_POST['ipinfo_file'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_file'] ) ) : 'country_asn.mmdb',
+			'maxmind_license_key'    => isset( $_POST['maxmind_license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_license_key'] ) ) : '',
+			'maxmind_edition'        => isset( $_POST['maxmind_edition'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_edition'] ) ) : 'GeoLite2-Country',
+			'cache_mode'             => isset( $_POST['cache_mode'] ) && 'client' === $_POST['cache_mode'] ? 'client' : 'server',
+			'anti_flicker'           => ! empty( $_POST['anti_flicker'] ),
+			'anti_flicker_timeout'   => isset( $_POST['anti_flicker_timeout'] ) ? max( 300, min( 5000, absint( $_POST['anti_flicker_timeout'] ) ) ) : 1500,
+			'cache_ttl'              => isset( $_POST['cache_ttl'] ) ? max( 0, absint( $_POST['cache_ttl'] ) ) : 3600,
+			'trust_proxy'            => ! empty( $_POST['trust_proxy'] ),
+			'trusted_proxies'        => $proxies,
+			'trust_private_proxies'  => ! empty( $_POST['trust_private_proxies'] ),
+			'trust_cloudflare'       => ! empty( $_POST['trust_cloudflare'] ),
+			'skip_logged_in'         => ! empty( $_POST['skip_logged_in'] ),
+			'skip_bots'              => ! empty( $_POST['skip_bots'] ),
+			'redirect_status'        => isset( $_POST['redirect_status'] ) && '301' === (string) $_POST['redirect_status'] ? 301 : 302,
+			'preserve_query'         => ! empty( $_POST['preserve_query'] ),
+			'test_mode'              => ! empty( $_POST['test_mode'] ),
 		);
 
 		$previous_provider = FCR_Settings::get( 'provider', 'ipinfo_api' );
@@ -158,7 +174,7 @@ class FCR_Admin {
 		if ( $previous_provider !== $provider ) {
 			FCR_Geolocation::bump_cache_generation(); // Cached answers came from the old source.
 		}
-		$this->redirect_with_notice( 'fcr-settings', 'saved' );
+		$this->redirect_with_notice( 'fcr-settings', $notice );
 	}
 
 	/**
@@ -408,7 +424,7 @@ class FCR_Admin {
 	 * @return string
 	 */
 	public static function provider_error_text() {
-		if ( 'ipinfo_api' !== FCR_Settings::get( 'provider', 'ipinfo_api' ) ) {
+		if ( 'ipinfo_api' !== FCR_Geolocation::ip_provider_key() ) {
 			return '';
 		}
 		$error = FCR_Provider_Ipinfo_Api::stored_error();
@@ -451,6 +467,13 @@ class FCR_Admin {
 		);
 		if ( isset( $map[ $notice ] ) ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $map[ $notice ] ) . '</p></div>';
+		} elseif ( 'invalid_server_var' === $notice ) {
+			$text = sprintf(
+				/* translators: %s: server variable name kept. */
+				__( 'Los demás cambios se guardaron, pero la variable del servidor no es válida: usá solo mayúsculas, números y guion bajo (por ejemplo MM_COUNTRY_CODE o HTTP_X_COUNTRY_CODE). Se mantuvo %s.', 'f-country-redirect' ),
+				FCR_Provider_Server_Header::server_var()
+			);
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( $text ) . '</p></div>';
 		}
 	}
 }

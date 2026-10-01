@@ -3,7 +3,7 @@
  * Plugin Name:       F Country Redirect
  * Plugin URI:        https://www.fabio.com.ar
  * Description:       Detecta el país de origen del visitante por su IP y redirecciona a una página destino configurada por país.
- * Version:           1.4.0
+ * Version:           1.5.0
  * Requires at least: 5.6
  * Requires PHP:      7.4
  * Author:            Fabio Baccaglioni
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'FCR_VERSION', '1.4.0' );
+define( 'FCR_VERSION', '1.5.0' );
 define( 'FCR_FILE', __FILE__ );
 define( 'FCR_PATH', plugin_dir_path( __FILE__ ) );
 define( 'FCR_URL', plugin_dir_url( __FILE__ ) );
@@ -33,6 +33,7 @@ require_once FCR_PATH . 'includes/providers/interface-fcr-provider.php';
 require_once FCR_PATH . 'includes/providers/interface-fcr-provider-errors.php';
 require_once FCR_PATH . 'includes/providers/class-fcr-provider-ipinfo-api.php';
 require_once FCR_PATH . 'includes/providers/class-fcr-provider-local.php';
+require_once FCR_PATH . 'includes/providers/class-fcr-provider-server-header.php';
 require_once FCR_PATH . 'includes/class-fcr-geolocation.php';
 require_once FCR_PATH . 'includes/class-fcr-redirect-engine.php';
 require_once FCR_PATH . 'includes/class-fcr-frontend.php';

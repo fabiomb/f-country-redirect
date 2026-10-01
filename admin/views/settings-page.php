@@ -35,8 +35,31 @@ $cr = FCR_Settings::all();
 						<option value="ipinfo_api" <?php selected( $cr['provider'], 'ipinfo_api' ); ?>><?php esc_html_e( 'ipinfo.io (API en tiempo real)', 'f-country-redirect' ); ?></option>
 						<option value="ipinfo_local" <?php selected( $cr['provider'], 'ipinfo_local' ); ?>><?php esc_html_e( 'ipinfo.io (base local MMDB)', 'f-country-redirect' ); ?></option>
 						<option value="maxmind_local" <?php selected( $cr['provider'], 'maxmind_local' ); ?>><?php esc_html_e( 'MaxMind GeoLite2 (base local MMDB)', 'f-country-redirect' ); ?></option>
+						<option value="server_header" <?php selected( $cr['provider'], 'server_header' ); ?>><?php esc_html_e( 'País provisto por el servidor / CDN (Cloudflare, GeoIP)', 'f-country-redirect' ); ?></option>
 					</select>
-					<p class="description"><?php esc_html_e( 'Las bases locales usan un archivo MMDB en disco (no se importa a MySQL) y no consumen API en cada visita. El modo API de ipinfo consulta en tiempo real.', 'f-country-redirect' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Las bases locales usan un archivo MMDB en disco (no se importa a MySQL) y no consumen API en cada visita. El modo API de ipinfo consulta en tiempo real. “País provisto por el servidor / CDN” usa el país que ya resolvió Cloudflare o el servidor web, sin costo.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><label for="fcr_server_var"><?php esc_html_e( 'Variable del servidor (servidor / CDN)', 'f-country-redirect' ); ?></label></th>
+				<td>
+					<input type="text" id="fcr_server_var" class="regular-text code" name="server_country_var" value="<?php echo esc_attr( FCR_Provider_Server_Header::server_var() ); ?>" pattern="[A-Z0-9_]+" />
+					<p class="description"><?php esc_html_e( 'Primero se lee CF-IPCountry (Cloudflare) y después esta variable de $_SERVER. Por defecto GEOIP_COUNTRY_CODE; otros ejemplos: MM_COUNTRY_CODE (Apache mod_maxminddb) o HTTP_X_COUNTRY_CODE (cabecera X-Country-Code de un proxy). Solo mayúsculas, números y guion bajo.', 'f-country-redirect' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Las cabeceras HTTP (CF-IPCountry y las variables que empiezan con HTTP_) solo se aceptan si la conexión viene de Cloudflare o, con “Confiar en cabeceras de proxy” activo, de un proxy de confianza: cualquier visitante puede enviarlas. Las variables que define el servidor web (GEOIP_*, MM_*) no las puede enviar el visitante. Se ignoran XX (desconocido) y T1 (Tor).', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><label for="fcr_server_fallback"><?php esc_html_e( 'Fuente de respaldo (servidor / CDN)', 'f-country-redirect' ); ?></label></th>
+				<td>
+					<select id="fcr_server_fallback" name="server_header_fallback">
+						<option value="none" <?php selected( $cr['server_header_fallback'], 'none' ); ?>><?php esc_html_e( 'Ninguna (sin país del servidor no se redirige)', 'f-country-redirect' ); ?></option>
+						<option value="ipinfo_api" <?php selected( $cr['server_header_fallback'], 'ipinfo_api' ); ?>><?php esc_html_e( 'ipinfo.io (API en tiempo real)', 'f-country-redirect' ); ?></option>
+						<option value="ipinfo_local" <?php selected( $cr['server_header_fallback'], 'ipinfo_local' ); ?>><?php esc_html_e( 'ipinfo.io (base local MMDB)', 'f-country-redirect' ); ?></option>
+						<option value="maxmind_local" <?php selected( $cr['server_header_fallback'], 'maxmind_local' ); ?>><?php esc_html_e( 'MaxMind GeoLite2 (base local MMDB)', 'f-country-redirect' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'Solo con “País provisto por el servidor / CDN”: qué fuente consulta la IP cuando el servidor no informa un país válido. Las bases locales se descargan en la pestaña Base de datos.', 'f-country-redirect' ); ?></p>
 				</td>
 			</tr>
 

@@ -5,6 +5,24 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.5.0] - 2026-10-01
+
+### Agregado
+
+- Nueva fuente de datos **País provisto por el servidor / CDN (Cloudflare, GeoIP)** (`server_header`): usa el país que ya resolvió la infraestructura, sin API, sin base local y sin caché. Lee `CF-IPCountry` y después una variable de `$_SERVER` configurable (también con el prefijo `REDIRECT_` que agrega Apache tras reescribir a `index.php`) ([#16](https://github.com/fabiomb/f-country-redirect/issues/16)).
+- Ajuste **Variable del servidor** (`server_country_var`, por defecto `GEOIP_COUNTRY_CODE`; ejemplos `MM_COUNTRY_CODE`, `HTTP_X_COUNTRY_CODE`). Solo acepta `[A-Z0-9_]`: un nombre inválido se rechaza al guardar, se mantiene el anterior y se muestra un aviso ([#16](https://github.com/fabiomb/f-country-redirect/issues/16)).
+- Ajuste **Fuente de respaldo** (`server_header_fallback`: ninguna, ipinfo API, base local ipinfo o MaxMind) para cuando el servidor no informa un país válido; usa la caché normal. Con una base local de respaldo, la pantalla Base de datos permite descargarla ([#16](https://github.com/fabiomb/f-country-redirect/issues/16)).
+- “Estado de la fuente” muestra qué país y variable recibió la página de administración, o por qué se ignoró una cabecera, y la fuente de respaldo ([#16](https://github.com/fabiomb/f-country-redirect/issues/16)).
+- Documentación: cómo activar IP Geolocation en Cloudflare y ejemplos de nginx `geoip2` y Apache `mod_maxminddb` ([#16](https://github.com/fabiomb/f-country-redirect/issues/16)).
+
+### Seguridad
+
+- Las cabeceras HTTP de país (`CF-IPCountry` y variables `HTTP_*`) solo se aceptan si la conexión viene de un rango de Cloudflare o, con “Confiar en cabeceras de proxy” activo, de un proxy de confianza; las variables que define el servidor web (`GEOIP_*`, `MM_*`) no las puede enviar el visitante. Se ignoran `XX`, `T1` (Tor) y otros pseudo-códigos ([#16](https://github.com/fabiomb/f-country-redirect/issues/16)).
+
+### Cambiado
+
+- La pantalla Base de datos y el aviso de errores de la API siguen a la fuente de respaldo cuando la fuente es el servidor / CDN; los textos ya no asumen que la única fuente sin base local es la API ([#16](https://github.com/fabiomb/f-country-redirect/issues/16)).
+
 ## [1.4.0] - 2026-10-01
 
 ### Rendimiento

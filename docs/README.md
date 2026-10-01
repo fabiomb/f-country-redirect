@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.4.0
+- **Versión:** 1.5.0
 - **Licencia:** MIT
 
 ---
@@ -23,7 +23,9 @@ Menú lateral **F Country Redirect**, con tres pestañas:
 | Opción | Descripción |
 | --- | --- |
 | **Activación** | Interruptor general del redireccionamiento. |
-| **Fuente de datos** | `ipinfo.io (API)`, `ipinfo.io (base local MMDB)` o `MaxMind GeoLite2 (base local MMDB)`. |
+| **Fuente de datos** | `ipinfo.io (API)`, `ipinfo.io (base local MMDB)`, `MaxMind GeoLite2 (base local MMDB)` o `País provisto por el servidor / CDN (Cloudflare, GeoIP)` (ver 2.4). |
+| **Variable del servidor** | Solo para “País provisto por el servidor / CDN”: variable de `$_SERVER` que se lee después de `CF-IPCountry`. Por defecto `GEOIP_COUNTRY_CODE`; ejemplos `MM_COUNTRY_CODE`, `HTTP_X_COUNTRY_CODE`. Solo mayúsculas, números y `_`: un nombre inválido se rechaza al guardar y se mantiene el anterior. |
+| **Fuente de respaldo** | Solo para “País provisto por el servidor / CDN”: `Ninguna` (por defecto: sin país del servidor no se redirige), `ipinfo.io (API)`, `ipinfo.io (base local MMDB)` o `MaxMind GeoLite2 (base local MMDB)`. |
 | **Token ipinfo.io** | Token de ipinfo. Sirve para el modo API **y** para descargar el MMDB de ipinfo. Se obtiene en `ipinfo.io/account`. |
 | **Archivo MMDB de ipinfo.io** | Archivo MMDB descargable. Por defecto `country_asn.mmdb` (base gratuita vigente, ~24 MB, incluye ASN). `country.mmdb` ya no está disponible para cuentas nuevas; también se admite `ipinfo_lite.mmdb`. Solo se aceptan archivos `.mmdb` (un valor viejo `.csv` se reemplaza por `country_asn.mmdb`). |
 | **MaxMind License Key** | License key gratuita de tu cuenta MaxMind (GeoLite2). Se obtiene en `account.maxmind.com`. |
@@ -43,7 +45,7 @@ Menú lateral **F Country Redirect**, con tres pestañas:
 
 ### 2.2 Base de datos (fuentes locales)
 
-Aplica cuando la **Fuente de datos** es `ipinfo.io (base local MMDB)` o `MaxMind GeoLite2 (base local MMDB)`.
+Aplica cuando la **Fuente de datos** es `ipinfo.io (base local MMDB)` o `MaxMind GeoLite2 (base local MMDB)`, o cuando es `País provisto por el servidor / CDN` con una de ellas como **fuente de respaldo**.
 
 1. Cargá la credencial correspondiente en Ajustes (token de ipinfo o license key de MaxMind).
 2. En **Base de datos**, hacé clic en **Descargar base**.
@@ -112,6 +114,59 @@ Un **destino** puede ser:
 - **Errores** (la regla no se guarda y el formulario vuelve con lo que cargaste): falta la página origen; códigos que no son ISO 3166-1 válidos (con sugerencia para errores comunes, por ejemplo `UK` → `GB`, `EL` → `GR`; se acepta `XK` para Kosovo); grupo con países pero sin destino; grupo con destino pero sin países; el mismo país en dos grupos de la misma regla.
 - **Avisos** (la regla se guarda): otra regla activa usa la misma página origen (solo se aplica la primera de la lista); posible **ciclo de redirección** entre reglas con destinos a páginas del sitio (A → B → A, o cadenas más largas), indicando para qué países ocurre. Las auto-referencias (permanecer) no cuentan como ciclo; los destinos con URL no se siguen.
 
+### 2.4 País provisto por el servidor / CDN
+
+Si tu sitio ya está detrás de Cloudflare, o el servidor web resuelve el país (nginx `geoip2`, Apache `mod_maxminddb`, otro CDN), elegí **Fuente de datos → País provisto por el servidor / CDN (Cloudflare, GeoIP)**: el plugin usa ese país sin consultar API ni base local, **sin costo y sin caché** (el valor viene en cada request).
+
+Orden de lectura (gana el primer valor válido):
+
+1. `CF-IPCountry` (`$_SERVER['HTTP_CF_IPCOUNTRY']`, Cloudflare).
+2. La **variable del servidor** configurada (por defecto `GEOIP_COUNTRY_CODE`). Si no empieza con `HTTP_`, también se busca con el prefijo `REDIRECT_` (Apache lo agrega a las variables de entorno tras la reescritura de permalinks a `index.php`).
+3. Si no hay valor válido: la **fuente de respaldo** (por la IP, con la caché normal) o, con `Ninguna`, no se redirige.
+
+Se ignoran los valores vacíos, los que no son dos letras y los pseudo-códigos `XX` (desconocido), `T1` (Tor), `A1`, `A2`, `O1`, `AP`, `EU` y `ZZ`. El modo de prueba (`?fcr_country=XX`) sigue teniendo prioridad.
+
+**Confianza** (para que nadie pueda elegir su mercado enviando una cabecera):
+
+- Las **cabeceras HTTP** (`CF-IPCountry` y cualquier variable que empiece con `HTTP_`, como `HTTP_X_COUNTRY_CODE`) las puede enviar cualquier visitante. Solo se aceptan si la conexión (`REMOTE_ADDR`) viene de un **rango de Cloudflare** (`fcr_cloudflare_ranges`), o si **Confiar en cabeceras de proxy** está activo y `REMOTE_ADDR` es un **proxy de confianza** (ver 2.1; por ejemplo un nginx local detrás de Cloudflare). Sin “Confiar en proxy” no se acepta ninguna cabecera desde redes privadas: en Docker o detrás de un NAT todas las conexiones pueden llegar desde la misma IP privada.
+- Las **variables que define el servidor web** (`GEOIP_COUNTRY_CODE`, `MM_COUNTRY_CODE`…) no las puede enviar el visitante (toda cabecera llega a PHP con el prefijo `HTTP_`), así que se aceptan siempre.
+- Si tu servidor también acepta conexiones directas que no pasan por Cloudflare, restringí el origen a Cloudflare (firewall o *Authenticated Origin Pulls*), igual que para `CF-Connecting-IP`.
+
+**Ajustes → Estado de la fuente** muestra qué recibió la propia página de administración (que pasa por el mismo CDN/servidor): el país y la variable, o por qué se ignoró una cabecera, y la fuente de respaldo.
+
+**Cloudflare:** en el panel de tu dominio activá **Network → IP Geolocation** (en algunos planes figura en *Rules → Settings* / *Managed Transforms*). Cloudflare agrega `CF-IPCountry` a cada request hacia tu servidor.
+
+**nginx con el módulo `geoip2`** (el servidor debe ver la IP real del visitante, por ejemplo con `real_ip_header` si hay un proxy delante):
+
+```nginx
+http {
+    geoip2 /usr/share/GeoIP/GeoLite2-Country.mmdb {
+        $geoip2_country_code country iso_code;
+    }
+}
+server {
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_param GEOIP_COUNTRY_CODE $geoip2_country_code;
+        # ...
+    }
+}
+```
+
+Variable del servidor: `GEOIP_COUNTRY_CODE` (la de por defecto). Si nginx es un proxy delante de otro servidor, mandala como cabecera (`proxy_set_header X-Country-Code $geoip2_country_code;`), usá `HTTP_X_COUNTRY_CODE` y activá “Confiar en proxy” con la IP de ese nginx como proxy de confianza.
+
+**Apache con `mod_maxminddb`:**
+
+```apache
+<IfModule mod_maxminddb.c>
+    MaxMindDBEnable On
+    MaxMindDBFile COUNTRY_DB /usr/share/GeoIP/GeoLite2-Country.mmdb
+    MaxMindDBEnv MM_COUNTRY_CODE COUNTRY_DB/country/iso_code
+</IfModule>
+```
+
+Variable del servidor: `MM_COUNTRY_CODE` (también se encuentra como `REDIRECT_MM_COUNTRY_CODE`).
+
 ## 3. Cómo funciona
 
 ```
@@ -136,6 +191,7 @@ Visitante abre la página origen
 | --- | --- | --- |
 | Base local (ipinfo / MaxMind) | Sin caché: cada consulta lee el archivo MMDB (~0,05 ms), más barato que ir a `wp_options`. No escribe nada en la base de datos. | `wp_cache_set()` en el grupo `fcr_geo` con el TTL configurado. |
 | ipinfo.io (API) | Transient (`fcr_geo_*`), como antes. | `wp_cache_set()` en el grupo `fcr_geo`. |
+| País provisto por el servidor / CDN | Sin caché: el país viene en cada request. Si no hay valor, la fuente de respaldo usa su fila de esta tabla. | Ídem. |
 
 - En todos los casos el resultado se recuerda además **durante la request** (memoria estática), así varias consultas de la misma IP no repiten el lookup.
 - Las claves incluyen una **generación** (opción `fcr_cache_gen`, autoload) que se incrementa al **cambiar la fuente de datos** en Ajustes y después de **actualizar o borrar la base local**: las entradas anteriores se ignoran y expiran solas.
@@ -159,6 +215,7 @@ Funciona en ambos modos de caché: en modo Cliente, el script lee el parámetro 
 
 - **Base MMDB protegida:** nombre aleatorio, `.htaccess` + `index.php` y opción de guardarla fuera del docroot con `FCR_DATA_DIR` (ver 2.2, “Protección del archivo”; en Nginx agregá la regla `deny`).
 - **IP del visitante:** las cabeceras de proxy solo se aceptan si la conexión viene de un proxy de confianza (ver 2.1).
+- **País del servidor / CDN:** `CF-IPCountry` y las cabeceras `HTTP_*` solo se aceptan desde Cloudflare o, con “Confiar en proxy”, desde un proxy de confianza (ver 2.4).
 - **Descargas:** siempre con verificación SSL; el reintento inseguro solo existe en entornos `local` o con `FCR_ALLOW_INSECURE_DOWNLOAD`.
 - **Token de ipinfo:** nunca se guarda en mensajes de error (se quitan los query strings y el token).
 - **Modo de prueba:** desactivalo en producción (ver 3.1).
@@ -179,6 +236,7 @@ Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP pu
 
 - **ipinfo.io:** https://ipinfo.io/ (API con token, y MMDB descargable `country_asn.mmdb` por defecto, o `ipinfo_lite.mmdb`).
 - **MaxMind GeoLite2:** https://www.maxmind.com/ (MMDB `GeoLite2-Country`, gratuito con cuenta y license key).
+- **Servidor / CDN:** Cloudflare IP Geolocation (`CF-IPCountry`), nginx `geoip2`, Apache `mod_maxminddb` u otro CDN que informe el país en una variable o cabecera (ver 2.4).
 
 > Las bases locales se leen **directamente del archivo MMDB en disco** mediante un lector MMDB puro en PHP (`FCR_Mmdb_Reader`) con acceso aleatorio: no carga el archivo en memoria. **No se importan a MySQL**, por lo que no inflan la base de datos de WordPress. Cubren IPv4 e IPv6 (en una base solo IPv4, las consultas IPv6 no devuelven país).
 
@@ -207,7 +265,8 @@ f-country-redirect/
 │     ├─ interface-fcr-provider.php
 │     ├─ interface-fcr-provider-errors.php  Contrato opcional: last_error()
 │     ├─ class-fcr-provider-ipinfo-api.php  API con circuit breaker y registro de errores
-│     └─ class-fcr-provider-local.php  Lookup contra el archivo MMDB
+│     ├─ class-fcr-provider-local.php  Lookup contra el archivo MMDB
+│     └─ class-fcr-provider-server-header.php  País del servidor / CDN (CF-IPCountry, GEOIP_*) con respaldo
 ├─ admin/                            UI de administración
 ├─ languages/                        Traducciones (text domain f-country-redirect)
 └─ public/assets/f-country-redirect.js  Cliente del modo caché (se imprime inline en el <head>)

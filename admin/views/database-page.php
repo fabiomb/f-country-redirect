@@ -27,7 +27,7 @@ $fcr_can_download = ( $fcr_source && '' !== trim( (string) $fcr_token ) );
 			<?php
 			printf(
 				/* translators: %s: settings page URL. */
-				wp_kses_post( __( 'La fuente actual es <strong>ipinfo.io (API)</strong>, que no usa base local. Para descargar un archivo MMDB, elegí una opción “local” en <a href="%s">Ajustes</a>.', 'f-country-redirect' ) ),
+				wp_kses_post( __( 'La fuente actual no usa base local. Para descargar un archivo MMDB, elegí una opción “local” (o una fuente de respaldo local para “País provisto por el servidor / CDN”) en <a href="%s">Ajustes</a>.', 'f-country-redirect' ) ),
 				esc_url( admin_url( 'admin.php?page=fcr-settings' ) )
 			);
 			?>
@@ -39,7 +39,7 @@ $fcr_can_download = ( $fcr_source && '' !== trim( (string) $fcr_token ) );
 	<table class="form-table" role="presentation">
 		<tr>
 			<th scope="row"><?php esc_html_e( 'Fuente activa', 'f-country-redirect' ); ?></th>
-			<td><strong><?php echo esc_html( $fcr_source ? $fcr_source_labels[ $fcr_source ] : __( 'ipinfo.io (API, sin base local)', 'f-country-redirect' ) ); ?></strong></td>
+			<td><strong><?php echo esc_html( $fcr_source ? $fcr_source_labels[ $fcr_source ] : __( 'Ninguna (la fuente elegida no usa base local)', 'f-country-redirect' ) ); ?></strong></td>
 		</tr>
 		<tr>
 			<th scope="row"><?php esc_html_e( 'Archivo local', 'f-country-redirect' ); ?></th>
@@ -67,7 +67,7 @@ $fcr_can_download = ( $fcr_source && '' !== trim( (string) $fcr_token ) );
 			<th scope="row"><?php esc_html_e( 'Credencial', 'f-country-redirect' ); ?></th>
 			<td>
 				<?php if ( ! $fcr_source ) : ?>
-					<span class="description"><?php esc_html_e( 'No aplica (modo API).', 'f-country-redirect' ); ?></span>
+					<span class="description"><?php esc_html_e( 'No aplica (sin base local).', 'f-country-redirect' ); ?></span>
 				<?php elseif ( $fcr_token ) : ?>
 					<span class="fcr-badge fcr-on"><?php esc_html_e( 'Configurada', 'f-country-redirect' ); ?></span>
 				<?php else : ?>

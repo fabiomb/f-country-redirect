@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -20,6 +20,7 @@ Caracteristicas:
 * Fuentes de geolocalizacion:
   * ipinfo.io API (tiempo real con token).
   * Base local MMDB en disco (ipinfo o MaxMind GeoLite2), leida directamente sin importar a MySQL.
+  * Pais provisto por el servidor / CDN (Cloudflare CF-IPCountry, GeoIP de nginx o Apache), con fuente de respaldo opcional.
 * Modo de cache: redireccion en el servidor (PHP) o en el cliente (JavaScript + REST) para convivir con plugins de cache de paginas.
 * Prevencion de loops, exclusion de bots y de usuarios que pueden editar la pagina, y cache de resultados IP -> pais.
 
@@ -43,8 +44,8 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.4.0 =
-* Modo cliente: script inline al principio del head (sin archivo en el footer) y fetch con cache no-store.
-* Nuevo anti-parpadeo (activado por defecto, tiempo maximo configurable 300-5000 ms): oculta la pagina hasta saber si hay que redirigir y la muestra ante cualquier error.
+= 1.5.0 =
+* Nueva fuente "Pais provisto por el servidor / CDN": CF-IPCountry de Cloudflare o una variable del servidor (GEOIP_COUNTRY_CODE, MM_COUNTRY_CODE...), sin costo ni cache, con fuente de respaldo opcional.
+* Las cabeceras HTTP de pais solo se aceptan desde Cloudflare o desde un proxy de confianza.
 
 Historial completo en CHANGELOG.md.
