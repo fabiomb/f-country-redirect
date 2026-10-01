@@ -174,12 +174,14 @@ endif;
 								$fcr_g_url  = ( '' !== $fcr_g && ! is_numeric( $fcr_g ) ) ? $fcr_g : '';
 								fcr_dest_fields( 'fcr_page[]', 'fcr_url[]', $fcr_g_page, $fcr_g_url );
 								?>
+								<input type="text" name="fcr_hreflang[]" value="<?php echo esc_attr( isset( $group['hreflang'] ) ? $group['hreflang'] : '' ); ?>" placeholder="<?php esc_attr_e( 'hreflang (es-AR)', 'f-country-redirect' ); ?>" class="fcr-hreflang" aria-label="<?php esc_attr_e( 'Idioma hreflang del grupo', 'f-country-redirect' ); ?>" />
 								<button type="button" class="button fcr-remove-row" aria-label="<?php esc_attr_e( 'Quitar', 'f-country-redirect' ); ?>">&times;</button>
 							</div>
 						<?php endforeach; ?>
 					</div>
 					<button type="button" class="button" id="fcr-add-row"><?php esc_html_e( '+ Agregar grupo de países', 'f-country-redirect' ); ?></button>
 					<p class="description"><?php esc_html_e( 'Códigos ISO 3166-1 de 2 letras separados por coma (por ejemplo GB para el Reino Unido). Cada país puede estar en un solo grupo. Cada grupo apunta a una página del sitio o una URL; si apunta a la misma página origen, esos países permanecen en ella.', 'f-country-redirect' ); ?></p>
+					<p class="description"><?php esc_html_e( 'El campo hreflang (opcional) es el idioma de la página destino del grupo, por ejemplo es-AR, y solo se usa con “hreflang automático” activo en Ajustes.', 'f-country-redirect' ); ?></p>
 					<p class="description"><?php esc_html_e( 'También podés usar regiones: un país escrito explícitamente en cualquier grupo tiene prioridad sobre una región; entre regiones gana el primer grupo de la lista.', 'f-country-redirect' ); ?></p>
 					<details class="fcr-regions">
 						<summary><?php esc_html_e( 'Regiones disponibles', 'f-country-redirect' ); ?></summary>
@@ -204,6 +206,7 @@ endif;
 			<input type="text" name="fcr_codes[]" value="" placeholder="<?php esc_attr_e( 'US, CA, MX o @EU', 'f-country-redirect' ); ?>" class="fcr-codes" />
 			<span class="dashicons dashicons-arrow-right-alt2"></span>
 			<?php fcr_dest_fields( 'fcr_page[]', 'fcr_url[]', 0, '' ); ?>
+			<input type="text" name="fcr_hreflang[]" value="" placeholder="<?php esc_attr_e( 'hreflang (es-AR)', 'f-country-redirect' ); ?>" class="fcr-hreflang" aria-label="<?php esc_attr_e( 'Idioma hreflang del grupo', 'f-country-redirect' ); ?>" />
 			<button type="button" class="button fcr-remove-row">&times;</button>
 		</div>
 	</template>

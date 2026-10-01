@@ -21,7 +21,8 @@ defined( 'ABSPATH' ) || exit;
  *   'source_id'           => (int) source page/post id,
  *   'default_destination' => (string) page id or absolute URL,
  *   'countries'           => array(
- *       array( 'codes' => array( 'US', 'CA' ), 'destination' => (string) page id or URL ),
+ *       array( 'codes' => array( 'US', 'CA' ), 'destination' => (string) page id or URL, 'hreflang' => (string) optional, e.g. es-AR ),
+ *       (codes may also hold region tokens such as '@EU' or '@LATAM', see FCR_Countries)
  *   ),
  * )
  */
@@ -128,6 +129,17 @@ class FCR_Rules {
 			$number = $index + 1;
 			$codes  = isset( $group['codes'] ) ? array_values( array_unique( (array) $group['codes'] ) ) : array();
 			$dest   = isset( $group['destination'] ) ? trim( (string) $group['destination'] ) : '';
+
+			$tag = isset( $group['hreflang'] ) ? trim( (string) $group['hreflang'] ) : '';
+			if ( '' !== $tag ) {
+				if ( 'x-default' === strtolower( $tag ) ) {
+					/* translators: %d: group number. */
+					$errors[] = sprintf( __( 'El grupo %d no puede usar x-default como hreflang: el plugin lo asigna a la página origen.', 'f-country-redirect' ), $number );
+				} elseif ( ! FCR_Hreflang::is_valid_tag( $tag ) ) {
+					/* translators: 1: group number, 2: invalid tag. */
+					$errors[] = sprintf( __( 'El hreflang del grupo %1$d (%2$s) no es válido: usá un idioma o idioma-país, por ejemplo es o es-AR.', 'f-country-redirect' ), $number, $tag );
+				}
+			}
 
 			if ( $codes && '' === $dest ) {
 				/* translators: 1: group number, 2: country codes. */

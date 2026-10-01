@@ -179,6 +179,18 @@ $cr = FCR_Settings::all();
 			</tr>
 
 			<tr>
+				<th scope="row"><?php esc_html_e( 'hreflang automático', 'f-country-redirect' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="hreflang" value="1" <?php checked( ! empty( $cr['hreflang'] ) ); ?> /> <?php esc_html_e( 'Agregar enlaces hreflang entre la página origen y sus destinos por país', 'f-country-redirect' ); ?></label>
+					<p>
+						<label for="fcr_hreflang_lang"><?php esc_html_e( 'Idioma por defecto', 'f-country-redirect' ); ?></label>
+						<input type="text" id="fcr_hreflang_lang" name="hreflang_default_language" value="<?php echo esc_attr( $cr['hreflang_default_language'] ); ?>" class="small-text code" placeholder="es" maxlength="3" />
+					</p>
+					<p class="description"><?php esc_html_e( 'Imprime <link rel="alternate" hreflang> en la página origen (como x-default) y en cada página destino del sitio. Cada grupo usa su campo hreflang (por ejemplo es-AR); si está vacío y el grupo tiene un solo país, se usa el idioma por defecto + el país (es + AR = es-AR); los demás grupos se omiten. Desactivado por defecto: activalo solo si tu plugin de idiomas o de SEO (WPML, Polylang, Yoast…) no genera hreflang para estas páginas.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
 				<th scope="row"><?php esc_html_e( 'Modo de prueba', 'f-country-redirect' ); ?></th>
 				<td>
 					<label><input type="checkbox" name="test_mode" value="1" <?php checked( $cr['test_mode'] ); ?> /> <?php esc_html_e( 'Permitir simular el país con el parámetro de URL ?fcr_country=XX', 'f-country-redirect' ); ?></label>

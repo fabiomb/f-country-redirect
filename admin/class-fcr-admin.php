@@ -150,6 +150,12 @@ class FCR_Admin {
 			$provider = 'ipinfo_api';
 		}
 
+		// hreflang default language: a bare language code (es, pt, fil) or nothing.
+		$hreflang_language = isset( $_POST['hreflang_default_language'] ) ? strtolower( trim( sanitize_text_field( wp_unslash( $_POST['hreflang_default_language'] ) ) ) ) : '';
+		if ( ! preg_match( '/^[a-z]{2,3}$/', $hreflang_language ) ) {
+			$hreflang_language = '';
+		}
+
 		// Server / CDN provider: an invalid variable name is rejected (the previous one is kept).
 		$notice     = 'saved';
 		$server_var = isset( $_POST['server_country_var'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['server_country_var'] ) ) ) : '';
@@ -169,29 +175,31 @@ class FCR_Admin {
 		$proxies = implode( "\n", FCR_Geolocation::parse_ip_list( $proxies ) );
 
 		$data = array(
-			'enabled'                => ! empty( $_POST['enabled'] ),
-			'provider'               => $provider,
-			'server_country_var'     => $server_var,
-			'server_header_fallback' => $fallback,
-			'ipinfo_token'           => isset( $_POST['ipinfo_token'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_token'] ) ) : '',
-			'ipinfo_file'            => isset( $_POST['ipinfo_file'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_file'] ) ) : 'country_asn.mmdb',
-			'maxmind_license_key'    => isset( $_POST['maxmind_license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_license_key'] ) ) : '',
-			'maxmind_edition'        => isset( $_POST['maxmind_edition'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_edition'] ) ) : 'GeoLite2-Country',
-			'auto_update'            => isset( $_POST['auto_update'] ) && in_array( $_POST['auto_update'], FCR_Auto_Update::INTERVALS, true ) ? sanitize_key( $_POST['auto_update'] ) : 'weekly',
-			'cache_mode'             => isset( $_POST['cache_mode'] ) && 'client' === $_POST['cache_mode'] ? 'client' : 'server',
-			'anti_flicker'           => ! empty( $_POST['anti_flicker'] ),
-			'anti_flicker_timeout'   => isset( $_POST['anti_flicker_timeout'] ) ? max( 300, min( 5000, absint( $_POST['anti_flicker_timeout'] ) ) ) : 1500,
-			'cache_ttl'              => isset( $_POST['cache_ttl'] ) ? max( 0, absint( $_POST['cache_ttl'] ) ) : 3600,
-			'trust_proxy'            => ! empty( $_POST['trust_proxy'] ),
-			'trusted_proxies'        => $proxies,
-			'trust_private_proxies'  => ! empty( $_POST['trust_private_proxies'] ),
-			'trust_cloudflare'       => ! empty( $_POST['trust_cloudflare'] ),
-			'skip_logged_in'         => ! empty( $_POST['skip_logged_in'] ),
-			'skip_bots'              => ! empty( $_POST['skip_bots'] ),
-			'redirect_status'        => isset( $_POST['redirect_status'] ) && in_array( absint( $_POST['redirect_status'] ), array( 301, 302, 307 ), true ) ? absint( $_POST['redirect_status'] ) : 302,
-			'preserve_query'         => ! empty( $_POST['preserve_query'] ),
-			'stats_enabled'          => ! empty( $_POST['stats_enabled'] ),
-			'test_mode'              => ! empty( $_POST['test_mode'] ),
+			'enabled'                   => ! empty( $_POST['enabled'] ),
+			'provider'                  => $provider,
+			'server_country_var'        => $server_var,
+			'server_header_fallback'    => $fallback,
+			'ipinfo_token'              => isset( $_POST['ipinfo_token'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_token'] ) ) : '',
+			'ipinfo_file'               => isset( $_POST['ipinfo_file'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_file'] ) ) : 'country_asn.mmdb',
+			'maxmind_license_key'       => isset( $_POST['maxmind_license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_license_key'] ) ) : '',
+			'maxmind_edition'           => isset( $_POST['maxmind_edition'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_edition'] ) ) : 'GeoLite2-Country',
+			'auto_update'               => isset( $_POST['auto_update'] ) && in_array( $_POST['auto_update'], FCR_Auto_Update::INTERVALS, true ) ? sanitize_key( $_POST['auto_update'] ) : 'weekly',
+			'cache_mode'                => isset( $_POST['cache_mode'] ) && 'client' === $_POST['cache_mode'] ? 'client' : 'server',
+			'anti_flicker'              => ! empty( $_POST['anti_flicker'] ),
+			'anti_flicker_timeout'      => isset( $_POST['anti_flicker_timeout'] ) ? max( 300, min( 5000, absint( $_POST['anti_flicker_timeout'] ) ) ) : 1500,
+			'cache_ttl'                 => isset( $_POST['cache_ttl'] ) ? max( 0, absint( $_POST['cache_ttl'] ) ) : 3600,
+			'trust_proxy'               => ! empty( $_POST['trust_proxy'] ),
+			'trusted_proxies'           => $proxies,
+			'trust_private_proxies'     => ! empty( $_POST['trust_private_proxies'] ),
+			'trust_cloudflare'          => ! empty( $_POST['trust_cloudflare'] ),
+			'skip_logged_in'            => ! empty( $_POST['skip_logged_in'] ),
+			'skip_bots'                 => ! empty( $_POST['skip_bots'] ),
+			'redirect_status'           => isset( $_POST['redirect_status'] ) && in_array( absint( $_POST['redirect_status'] ), array( 301, 302, 307 ), true ) ? absint( $_POST['redirect_status'] ) : 302,
+			'preserve_query'            => ! empty( $_POST['preserve_query'] ),
+			'hreflang'                  => ! empty( $_POST['hreflang'] ),
+			'hreflang_default_language' => $hreflang_language,
+			'stats_enabled'             => ! empty( $_POST['stats_enabled'] ),
+			'test_mode'                 => ! empty( $_POST['test_mode'] ),
 		);
 
 		$previous_provider = FCR_Settings::get( 'provider', 'ipinfo_api' );
@@ -215,6 +223,7 @@ class FCR_Admin {
 		$codes  = isset( $_POST['fcr_codes'] ) ? (array) wp_unslash( $_POST['fcr_codes'] ) : array();
 		$pages  = isset( $_POST['fcr_page'] ) ? (array) wp_unslash( $_POST['fcr_page'] ) : array();
 		$urls   = isset( $_POST['fcr_url'] ) ? (array) wp_unslash( $_POST['fcr_url'] ) : array();
+		$langs  = isset( $_POST['fcr_hreflang'] ) ? (array) wp_unslash( $_POST['fcr_hreflang'] ) : array();
 
 		$countries = array();
 		foreach ( $codes as $index => $raw_codes ) {
@@ -230,6 +239,7 @@ class FCR_Admin {
 			$countries[] = array(
 				'codes'       => array_values( array_unique( $list ) ),
 				'destination' => $dest,
+				'hreflang'    => FCR_Hreflang::normalize_tag( sanitize_text_field( isset( $langs[ $index ] ) ? $langs[ $index ] : '' ) ),
 			);
 		}
 

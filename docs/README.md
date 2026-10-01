@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.10.0
+- **Versión:** 1.11.0
 - **Licencia:** MIT
 
 ---
@@ -40,6 +40,7 @@ Menú lateral **F Country Redirect**, con cuatro pestañas (Reglas, Ajustes, Bas
 | **No redirigir a usuarios que pueden editar la página** | Los usuarios que pueden editar la página origen (editores, administradores, su autor) la navegan sin ser redirigidos. Las vistas previas y el Personalizador nunca redirigen. Filtro `fcr_skip_visitor` (`bool $skip`, `int $page_id`) para ajustar la exclusión. |
 | **No redirigir a bots** | Evita redirigir crawlers (SEO / previews). |
 | **Conservar parámetros de la URL** | Activado por defecto. Al redirigir se agregan al destino los parámetros de la URL del visitante (`utm_*`, `gclid`, etc.), salvo `fcr_country`, las variables de ruteo de WordPress (por ejemplo `page_id` con permalinks planos) y los que el destino ya tenga (gana el valor del destino). En modo Cliente lo hace el script en el navegador y también conserva el `#hash`. |
+| **hreflang automático** | Desactivado por defecto. Imprime enlaces `hreflang` entre la página origen y sus destinos, con **Idioma por defecto** opcional (ver 2.6). |
 | **Estadísticas** | Desactivado por defecto. Cuenta las redirecciones emitidas por regla, país y día, sin IPs (ver 2.5). |
 | **Modo de prueba** | Permite simular el país con `?fcr_country=XX` en la URL (ver sección 3.1). |
 
@@ -210,6 +211,20 @@ Pestaña **Diagnóstico** (requiere `manage_options`):
 - **Estadísticas** (opcional, ajuste **Estadísticas**, desactivado por defecto): contadores agregados por regla × país × día, **sin IPs**, en la opción `fcr_stats` (sin autoload), con los últimos **90 días** (lo más viejo se borra al escribir). Se cuenta cada redirección emitida: en modo Servidor al redirigir y en modo Cliente cuando el endpoint REST devuelve un destino; las visitas simuladas con `?fcr_country` no cuentan. La pantalla muestra el total de los últimos 30 días por regla y país y permite **Reiniciar estadísticas**.
   - **Costo:** sin object cache persistente, cada redirección lee y reescribe `fcr_stats` (una lectura y una escritura en la base de datos). Con object cache persistente (Redis, Memcached) los conteos se acumulan en el object cache y se escriben como máximo cada 5 minutos (o al abrir Diagnóstico); con mucha concurrencia o si el object cache descarta el buffer se pueden perder algunos conteos, así que los números son aproximados.
 
+### 2.6 hreflang automático
+
+Con **Ajustes → hreflang automático** activo (desactivado por defecto, para no duplicar lo que generan WPML, Polylang, Yoast u otros plugins de idiomas o SEO), cada regla activa forma un conjunto de variantes y se imprime en el `<head>`:
+
+```html
+<link rel="alternate" hreflang="es-AR" href="https://midominio.com/argentina/" />
+<link rel="alternate" hreflang="es-MX" href="https://midominio.com/mexico/" />
+<link rel="alternate" hreflang="x-default" href="https://midominio.com/" />
+```
+
+- **Idioma de cada grupo:** el campo **hreflang** del grupo (por ejemplo `es-AR`; formato `idioma` o `idioma-PAÍS`, se normaliza `ES_ar` → `es-AR`). Si está vacío y el grupo tiene **un solo país** (no una región), se usa **Idioma por defecto** + el país (`es` + `AR` = `es-AR`). Los demás grupos (varios países o regiones sin hreflang) se omiten, porque hreflang necesita un idioma. `x-default` no se puede usar en un grupo: siempre apunta a la **página origen**. Si dos grupos usan el mismo hreflang, vale el primero.
+- **Dónde se imprime:** en la página origen y en cada página **destino del sitio** que forma parte del conjunto, con el mismo listado en todas (enlaces recíprocos y auto-referencia, como pide Google). Los destinos con URL externa se incluyen como alternativas, pero obviamente solo se imprimen en tus páginas. Un grupo cuyo destino es la propia página origen (“permanecer”) usa la URL de la página origen.
+- Se omiten las páginas no publicadas, las reglas inactivas o sin efecto y, si el plugin está desactivado, no se imprime nada.
+
 ## 3. Cómo funciona
 
 ```
@@ -305,6 +320,7 @@ f-country-redirect/
 │  ├─ class-fcr-local-db.php         Descarga/actualiza y consulta el archivo MMDB
 │  ├─ class-fcr-auto-update.php      Actualización automática de la base (WP-Cron)
 │  ├─ class-fcr-stats.php            Estadísticas agregadas opcionales
+│  ├─ class-fcr-hreflang.php         hreflang automático (opcional)
 │  ├─ class-fcr-frontend.php         Redirección server-side y script inline del modo cliente
 │  ├─ class-fcr-rest.php             Endpoint REST /resolve
 │  └─ providers/

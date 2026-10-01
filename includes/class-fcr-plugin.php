@@ -40,6 +40,7 @@ class FCR_Plugin {
 		( new FCR_Frontend() )->register();
 		( new FCR_Rest() )->register();
 		( new FCR_Auto_Update() )->register();
+		( new FCR_Hreflang() )->register();
 
 		if ( is_admin() ) {
 			( new FCR_Admin() )->register();

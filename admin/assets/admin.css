@@ -226,3 +226,7 @@
 	margin: 6px 0 0 18px;
 	list-style: disc;
 }
+
+.fcr-wrap .fcr-hreflang {
+	width: 110px;
+}

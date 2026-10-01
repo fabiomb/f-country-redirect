@@ -5,6 +5,14 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.11.0] - 2026-10-01
+
+### Agregado
+
+- hreflang automático (ajuste `hreflang`, desactivado por defecto para no duplicar WPML / Polylang / Yoast): en la página origen y en cada página destino interna de una regla se imprime el mismo conjunto de `<link rel="alternate" hreflang>` (recíproco y con auto-referencia), con `x-default` apuntando a la página origen. Los destinos con URL externa se incluyen como alternativas; las páginas no publicadas, las reglas inactivas y los grupos sin idioma se omiten ([#18](https://github.com/fabiomb/f-country-redirect/issues/18)).
+- Campo **hreflang** opcional por grupo (por ejemplo `es-AR`; se normaliza `ES_ar` → `es-AR`) y ajuste **Idioma por defecto** (`hreflang_default_language`): un grupo de un solo país sin hreflang usa idioma + país (`es` + `AR` = `es-AR`); los grupos de varios países o regiones necesitan un valor explícito ([#18](https://github.com/fabiomb/f-country-redirect/issues/18)).
+- Validación al guardar: el hreflang de un grupo debe ser `idioma` o `idioma-PAÍS` (`^[a-z]{2,3}(-[A-Z]{2})?$`) y no puede ser `x-default` ([#18](https://github.com/fabiomb/f-country-redirect/issues/18)).
+
 ## [1.10.0] - 2026-10-01
 
 ### Agregado
