@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.7.0
+Stable tag: 1.8.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -44,7 +44,8 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.7.0 =
-* Codigo de redireccion 307 disponible; 301 queda como opcion avanzada con advertencia (y aviso si ya estaba configurado). Cabecera X-Redirect-By: F Country Redirect.
+= 1.8.0 =
+* Actualizacion automatica de la base local con WP-Cron (semanal por defecto, diaria o desactivada), con el resultado y la proxima ejecucion en Base de datos.
+* Avisos si la actualizacion automatica falla o la base tiene mas de 30 dias.
 
 Historial completo en CHANGELOG.md.

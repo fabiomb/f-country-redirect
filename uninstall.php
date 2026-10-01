@@ -18,6 +18,8 @@ $fcr_db_filename = get_option( 'fcr_db_filename', '' );
 delete_option( 'fcr_db_filename' );
 delete_option( 'fcr_provider_error' );
 delete_option( 'fcr_cache_gen' );
+delete_option( 'fcr_db_auto_update_last' );
+wp_clear_scheduled_hook( 'fcr_db_auto_update' );
 delete_transient( 'fcr_api_errors' );
 delete_transient( 'fcr_api_breaker' );
 

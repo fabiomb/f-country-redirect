@@ -5,6 +5,20 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.8.0] - 2026-10-01
+
+### Agregado
+
+- Actualización automática de la base local con WP-Cron (evento `fcr_db_auto_update`): ajuste **Actualización automática de la base local** (`auto_update`: `weekly` por defecto, `daily` u `off`). Solo actúa con una fuente local (o una fuente de respaldo local del proveedor servidor / CDN) y su credencial cargada. La próxima ejecución es un intervalo después de la última descarga; el evento se reprograma al guardar Ajustes, al activar el plugin y después de cada descarga, y se borra al desactivar o desinstalar ([#20](https://github.com/fabiomb/f-country-redirect/issues/20)).
+- El resultado de la última ejecución automática se guarda en `fcr_db_auto_update_last` (sin autoload) y la pantalla Base de datos muestra el intervalo, la próxima ejecución y ese resultado ([#20](https://github.com/fabiomb/f-country-redirect/issues/20)).
+- Avisos en las pantallas del plugin cuando la última actualización automática falló o la base tiene más de 30 días (licencia de GeoLite2) ([#20](https://github.com/fabiomb/f-country-redirect/issues/20)).
+- Programación `weekly` propia si WordPress no la trae (anterior a 5.4) ([#20](https://github.com/fabiomb/f-country-redirect/issues/20)).
+
+### Cambiado
+
+- La descarga manual y la automática comparten el bloqueo `fcr_db_updating` (`FCR_Local_Db::update_with_lock()`): una automática con una descarga en curso se omite, y si falla se conserva la base anterior ([#20](https://github.com/fabiomb/f-country-redirect/issues/20)).
+- La desinstalación borra también `fcr_db_auto_update_last` y el evento de WP-Cron ([#20](https://github.com/fabiomb/f-country-redirect/issues/20)).
+
 ## [1.7.0] - 2026-10-01
 
 ### Agregado

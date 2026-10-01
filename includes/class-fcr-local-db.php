@@ -24,6 +24,9 @@ class FCR_Local_Db {
 	/** Well-known IP that every country database must resolve (validation). */
 	const SANITY_IP = '8.8.8.8';
 
+	/** Transient that marks a database download in progress (10 minutes max). */
+	const LOCK = 'fcr_db_updating';
+
 	/** @var FCR_Mmdb_Reader|null Cached reader for the current request. */
 	private static $reader = null;
 
@@ -397,10 +400,44 @@ class FCR_Local_Db {
 		update_option( 'fcr_db_source', $source );
 		update_option( 'fcr_last_import', time() );
 		FCR_Geolocation::bump_cache_generation(); // Answers from the previous file are stale.
+		FCR_Auto_Update::schedule();              // Next automatic run: one interval from now.
 
 		$info             = self::info();
 		$info['insecure'] = self::$insecure_download; // Downloaded without SSL verification.
 		return $info;
+	}
+
+	/**
+	 * update() under the shared lock, so the admin button and the automatic update
+	 * (WP-Cron) never run two downloads at once. The lock is always released.
+	 *
+	 * @return array|WP_Error update() result, or WP_Error 'fcr_locked' while another
+	 *                        update holds the lock.
+	 */
+	public static function update_with_lock() {
+		if ( self::is_locked() ) {
+			return new WP_Error( 'fcr_locked', __( 'Ya hay una actualización en curso. Esperá a que termine.', 'f-country-redirect' ) );
+		}
+		set_transient( self::LOCK, time(), 10 * MINUTE_IN_SECONDS );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 0 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		wp_raise_memory_limit( 'admin' );
+
+		try {
+			return self::update();
+		} finally {
+			delete_transient( self::LOCK );
+		}
+	}
+
+	/**
+	 * Whether a database update holds the lock.
+	 *
+	 * @return bool
+	 */
+	public static function is_locked() {
+		return false !== get_transient( self::LOCK );
 	}
 
 	/**

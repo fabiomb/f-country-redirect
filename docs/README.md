@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.7.0
+- **Versión:** 1.8.0
 - **Licencia:** MIT
 
 ---
@@ -30,6 +30,7 @@ Menú lateral **F Country Redirect**, con tres pestañas:
 | **Archivo MMDB de ipinfo.io** | Archivo MMDB descargable. Por defecto `country_asn.mmdb` (base gratuita vigente, ~24 MB, incluye ASN). `country.mmdb` ya no está disponible para cuentas nuevas; también se admite `ipinfo_lite.mmdb`. Solo se aceptan archivos `.mmdb` (un valor viejo `.csv` se reemplaza por `country_asn.mmdb`). |
 | **MaxMind License Key** | License key gratuita de tu cuenta MaxMind (GeoLite2). Se obtiene en `account.maxmind.com`. |
 | **Edición MaxMind** | Edition ID a descargar. Por defecto `GeoLite2-Country`. |
+| **Actualización automática de la base local** | `Semanal` (por defecto), `Diaria` o `Desactivada`. Vuelve a descargar la base con WP-Cron (ver 2.2). |
 | **Modo de caché** | `Servidor` (redirección PHP) o `Cliente` (JS + REST, para plugins de caché; ver sección 4). Solo el modo Servidor no se puede evitar desactivando JavaScript. |
 | **Anti-parpadeo (modo Cliente)** | Activado por defecto. Oculta la página origen hasta saber si hay que redirigir; se muestra igual si no hay destino, ante cualquier error o tras el tiempo máximo (1500 ms por defecto, entre 300 y 5000). Ver sección 4. |
 | **Caché de IP → País** | Segundos que se cachea el resultado de una IP. Dónde se guarda depende de la fuente (ver “Caché IP → País” en la sección 3). Los errores de la API se cachean como máximo 60 segundos. `0` desactiva la caché persistente. |
@@ -55,6 +56,15 @@ Aplica cuando la **Fuente de datos** es `ipinfo.io (base local MMDB)` o `MaxMind
 Mientras se descarga, la pantalla muestra una barra animada (la descarga no informa porcentaje) y el resultado al terminar. Solo puede haber **una descarga a la vez**: si se inicia otra (doble clic u otra pestaña), o se intenta borrar la base durante la descarga, se rechaza con el mensaje “Ya hay una actualización en curso”. El bloqueo se libera al terminar, con éxito o con error (y expira solo a los 10 minutos si el proceso se corta).
 
 **Actualizar la base:** usá el botón **Actualizar base ahora** cuando quieras refrescar los datos (ipinfo y GeoLite2 se actualizan seguido). Vuelve a descargar y reemplaza el archivo anterior de forma atómica.
+
+**Actualización automática (WP-Cron):** con **Ajustes → Actualización automática de la base local** en `Semanal` (por defecto) o `Diaria`, el evento `fcr_db_auto_update` vuelve a descargar la base. Solo actúa si la fuente activa es local (o es “País provisto por el servidor / CDN” con una fuente de respaldo local) y su token / license key está cargado; si no, no se programa.
+
+- La próxima ejecución es un intervalo después de la última descarga (o a los 10 minutos si nunca se descargó o está vencida). Se reprograma al guardar Ajustes, al activar el plugin y después de cada descarga, manual o automática; se borra al desactivar o desinstalar el plugin.
+- Usa el mismo bloqueo que el botón (`fcr_db_updating`): si hay una descarga en curso, la automática se omite. Si falla, **se sigue usando la base anterior** (el archivo solo se reemplaza después de validar el nuevo).
+- El resultado de la última ejecución automática (fecha, éxito u omisión y mensaje) se guarda en la opción `fcr_db_auto_update_last` (sin autoload) y se muestra en **Base de datos**, junto con la próxima ejecución.
+- Las pantallas del plugin muestran un aviso si la última automática falló o si la base tiene **más de 30 días** (la licencia de GeoLite2 exige no usar datos más viejos).
+- WP-Cron depende de las visitas: en sitios con poco tráfico o con `DISABLE_WP_CRON`, configurá un cron real del sistema que llame a `wp-cron.php`.
+- Si borrás la base con la actualización automática activa, se vuelve a descargar en la próxima ejecución: desactivala si no querés que pase.
 
 > **Rendimiento:** la base por defecto de ipinfo (`country_asn.mmdb`) pesa **~24 MB** porque incluye ASN; `GeoLite2-Country.mmdb` de MaxMind es solo de país (~5-10 MB). El tamaño no afecta a las visitas: el lector abre el archivo y lee **bajo demanda** (`fseek`/`fread`) solo los nodos del árbol y los datos de la IP consultada, con una pequeña caché de bloques de 4 KB (máximo 128 KB). Los metadatos se buscan solo en los últimos 128 KB del archivo. Abrir la base y resolver una IP cuesta del orden de 1 ms y menos de 1 MB de memoria (antes: el archivo entero en memoria, ~24 MB y ~10-16 ms por request).
 
@@ -247,7 +257,7 @@ Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP pu
 
 ## 6. Desinstalación
 
-Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, las opciones internas (`fcr_db_filename`, `fcr_db_source`, `fcr_last_import`, `fcr_provider_error`, `fcr_cache_gen`), el archivo MMDB descargado y su directorio (incluido el `.htaccess`; con `FCR_DATA_DIR` solo se borran los archivos propios del plugin), los transients (caché IP → País, contador y *circuit breaker* de la API, formularios de reglas), el grupo `fcr_geo` del object cache (si el object cache permite vaciar grupos) y cualquier tabla heredada de versiones anteriores.
+Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, las opciones internas (`fcr_db_filename`, `fcr_db_source`, `fcr_last_import`, `fcr_provider_error`, `fcr_cache_gen`, `fcr_db_auto_update_last`), el evento de WP-Cron `fcr_db_auto_update`, el archivo MMDB descargado y su directorio (incluido el `.htaccess`; con `FCR_DATA_DIR` solo se borran los archivos propios del plugin), los transients (caché IP → País, contador y *circuit breaker* de la API, formularios de reglas), el grupo `fcr_geo` del object cache (si el object cache permite vaciar grupos) y cualquier tabla heredada de versiones anteriores.
 
 ## 7. Estructura del código
 

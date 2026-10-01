@@ -96,6 +96,18 @@ $cr = FCR_Settings::all();
 			</tr>
 
 			<tr>
+				<th scope="row"><label for="fcr_auto_update"><?php esc_html_e( 'Actualización automática de la base local', 'f-country-redirect' ); ?></label></th>
+				<td>
+					<select id="fcr_auto_update" name="auto_update">
+						<option value="weekly" <?php selected( FCR_Auto_Update::interval(), 'weekly' ); ?>><?php esc_html_e( 'Semanal (recomendado)', 'f-country-redirect' ); ?></option>
+						<option value="daily" <?php selected( FCR_Auto_Update::interval(), 'daily' ); ?>><?php esc_html_e( 'Diaria', 'f-country-redirect' ); ?></option>
+						<option value="off" <?php selected( FCR_Auto_Update::interval(), 'off' ); ?>><?php esc_html_e( 'Desactivada (solo manual)', 'f-country-redirect' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'Vuelve a descargar la base local con WP-Cron. Solo actúa con una fuente local (o una fuente de respaldo local) y su token / license key cargado. Si la descarga falla, se sigue usando la base anterior. La licencia de GeoLite2 exige no usar datos de más de 30 días.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
 				<th scope="row"><?php esc_html_e( 'Modo de caché', 'f-country-redirect' ); ?></th>
 				<td>
 					<select name="cache_mode">

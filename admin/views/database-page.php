@@ -64,6 +64,43 @@ $fcr_can_download = ( $fcr_source && '' !== trim( (string) $fcr_token ) );
 			<td><?php echo $fcr_last ? esc_html( wp_date( 'Y-m-d H:i', $fcr_last ) ) : esc_html__( 'Nunca', 'f-country-redirect' ); ?></td>
 		</tr>
 		<tr>
+			<th scope="row"><?php esc_html_e( 'Actualización automática', 'f-country-redirect' ); ?></th>
+			<td>
+				<?php
+				$fcr_intervals = array(
+					'weekly' => __( 'Semanal', 'f-country-redirect' ),
+					'daily'  => __( 'Diaria', 'f-country-redirect' ),
+					'off'    => __( 'Desactivada', 'f-country-redirect' ),
+				);
+				$fcr_next      = wp_next_scheduled( FCR_Auto_Update::HOOK );
+				$fcr_auto_last = FCR_Auto_Update::last_result();
+				echo esc_html( $fcr_intervals[ FCR_Auto_Update::interval() ] );
+				if ( $fcr_next ) {
+					/* translators: %s: date and time of the next run. */
+					echo ' · ' . esc_html( sprintf( __( 'próxima: %s', 'f-country-redirect' ), wp_date( 'Y-m-d H:i', $fcr_next ) ) );
+				} elseif ( 'off' !== FCR_Auto_Update::interval() ) {
+					echo ' · ' . esc_html__( 'no programada (falta una fuente local o su credencial)', 'f-country-redirect' );
+				}
+				?>
+				— <a href="<?php echo esc_url( admin_url( 'admin.php?page=fcr-settings' ) ); ?>"><?php esc_html_e( 'cambiar en Ajustes', 'f-country-redirect' ); ?></a>
+				<?php if ( $fcr_auto_last ) : ?>
+					<br /><span class="description">
+						<?php
+						if ( true === $fcr_auto_last['success'] ) {
+							$fcr_auto_state = __( 'correcta', 'f-country-redirect' );
+						} elseif ( false === $fcr_auto_last['success'] ) {
+							$fcr_auto_state = __( 'falló', 'f-country-redirect' );
+						} else {
+							$fcr_auto_state = __( 'omitida', 'f-country-redirect' );
+						}
+						/* translators: 1: date and time, 2: result (correcta / falló / omitida), 3: message. */
+						echo esc_html( sprintf( __( 'Última automática: %1$s, %2$s. %3$s', 'f-country-redirect' ), wp_date( 'Y-m-d H:i', (int) $fcr_auto_last['time'] ), $fcr_auto_state, $fcr_auto_last['message'] ) );
+						?>
+					</span>
+				<?php endif; ?>
+			</td>
+		</tr>
+		<tr>
 			<th scope="row"><?php esc_html_e( 'Credencial', 'f-country-redirect' ); ?></th>
 			<td>
 				<?php if ( ! $fcr_source ) : ?>

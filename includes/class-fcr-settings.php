@@ -29,6 +29,7 @@ class FCR_Settings {
 			'ipinfo_file'            => 'country_asn.mmdb', // ipinfo free MMDB filename.
 			'maxmind_license_key'    => '',
 			'maxmind_edition'        => 'GeoLite2-Country', // MaxMind edition id.
+			'auto_update'            => 'weekly',      // Local DB auto update: off | weekly | daily (WP-Cron).
 			'cache_mode'             => 'server',      // server | client.
 			'anti_flicker'           => true,          // Client mode: hide the page until the redirect answer arrives.
 			'anti_flicker_timeout'   => 1500,          // Client mode: anti-flicker safety timeout (ms, 300-5000).

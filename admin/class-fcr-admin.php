@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 class FCR_Admin {
 
 	/** Transient that marks a local database download in progress. */
-	const UPDATE_LOCK = 'fcr_db_updating';
+	const UPDATE_LOCK = FCR_Local_Db::LOCK;
 
 	/** Nonce action of the page search endpoint. */
 	const SEARCH_NONCE = 'fcr_pages';
@@ -172,6 +172,7 @@ class FCR_Admin {
 			'ipinfo_file'            => isset( $_POST['ipinfo_file'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_file'] ) ) : 'country_asn.mmdb',
 			'maxmind_license_key'    => isset( $_POST['maxmind_license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_license_key'] ) ) : '',
 			'maxmind_edition'        => isset( $_POST['maxmind_edition'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_edition'] ) ) : 'GeoLite2-Country',
+			'auto_update'            => isset( $_POST['auto_update'] ) && in_array( $_POST['auto_update'], FCR_Auto_Update::INTERVALS, true ) ? sanitize_key( $_POST['auto_update'] ) : 'weekly',
 			'cache_mode'             => isset( $_POST['cache_mode'] ) && 'client' === $_POST['cache_mode'] ? 'client' : 'server',
 			'anti_flicker'           => ! empty( $_POST['anti_flicker'] ),
 			'anti_flicker_timeout'   => isset( $_POST['anti_flicker_timeout'] ) ? max( 300, min( 5000, absint( $_POST['anti_flicker_timeout'] ) ) ) : 1500,
@@ -192,6 +193,7 @@ class FCR_Admin {
 		if ( $previous_provider !== $provider ) {
 			FCR_Geolocation::bump_cache_generation(); // Cached answers came from the old source.
 		}
+		FCR_Auto_Update::schedule(); // Interval, source or credentials may have changed.
 		$this->redirect_with_notice( 'fcr-settings', $notice );
 	}
 
@@ -328,21 +330,11 @@ class FCR_Admin {
 		$this->verify_ajax();
 		$this->refuse_while_updating();
 
-		// Lock so a double click or a second tab does not run a parallel download.
-		set_transient( self::UPDATE_LOCK, time(), 10 * MINUTE_IN_SECONDS );
-		if ( function_exists( 'set_time_limit' ) ) {
-			@set_time_limit( 0 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		}
-		wp_raise_memory_limit( 'admin' );
-
-		try {
-			$result = FCR_Local_Db::update();
-		} finally {
-			delete_transient( self::UPDATE_LOCK );
-		}
+		// Locked so a double click, a second tab or the automatic update do not run in parallel.
+		$result = FCR_Local_Db::update_with_lock();
 
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), 'fcr_locked' === $result->get_error_code() ? 409 : null );
 		}
 		$message = __( 'Base local actualizada.', 'f-country-redirect' );
 		if ( ! empty( $result['insecure'] ) ) {
@@ -492,7 +484,7 @@ class FCR_Admin {
 	 * @return void
 	 */
 	private function refuse_while_updating() {
-		if ( false !== get_transient( self::UPDATE_LOCK ) ) {
+		if ( FCR_Local_Db::is_locked() ) {
 			wp_send_json_error( array( 'message' => __( 'Ya hay una actualización en curso. Esperá a que termine.', 'f-country-redirect' ) ), 409 );
 		}
 	}
@@ -550,6 +542,9 @@ class FCR_Admin {
 		$text = self::provider_error_text();
 		if ( '' !== $text ) {
 			echo '<div class="notice notice-error"><p>' . esc_html( $text ) . '</p></div>';
+		}
+		foreach ( FCR_Auto_Update::warnings() as $warning ) {
+			echo '<div class="notice notice-warning"><p>' . esc_html( $warning ) . '</p></div>';
 		}
 		if ( 301 === FCR_Frontend::redirect_status() ) {
 			echo '<div class="notice notice-warning"><p>' . esc_html( self::permanent_redirect_warning() ) . ' '

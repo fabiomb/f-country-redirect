@@ -39,6 +39,7 @@ class FCR_Plugin {
 
 		( new FCR_Frontend() )->register();
 		( new FCR_Rest() )->register();
+		( new FCR_Auto_Update() )->register();
 
 		if ( is_admin() ) {
 			( new FCR_Admin() )->register();
@@ -63,6 +64,7 @@ class FCR_Plugin {
 		if ( false === get_option( FCR_Settings::OPTION, false ) ) {
 			update_option( FCR_Settings::OPTION, FCR_Settings::defaults() );
 		}
+		FCR_Auto_Update::schedule();
 	}
 
 	/**
@@ -71,7 +73,8 @@ class FCR_Plugin {
 	 * @return void
 	 */
 	public static function deactivate() {
-		// Intentionally keep data on deactivation; cleanup happens on uninstall.
+		// Keep data on deactivation (cleanup happens on uninstall); only stop the cron event.
+		FCR_Auto_Update::unschedule();
 	}
 
 	/**
