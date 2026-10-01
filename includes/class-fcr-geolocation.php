@@ -12,6 +12,19 @@ defined( 'ABSPATH' ) || exit;
  */
 class FCR_Geolocation {
 
+	/** Autoloaded option with the cache generation (part of every cache key). */
+	const CACHE_GEN_OPTION = 'fcr_cache_gen';
+
+	/** Object cache group for IP -> country entries. */
+	const CACHE_GROUP = 'fcr_geo';
+
+	/**
+	 * Per-request results, keyed by "provider|ip" ('' = no country).
+	 *
+	 * @var string[]
+	 */
+	private static $memo = array();
+
 	/**
 	 * Build the provider selected in settings.
 	 *
@@ -265,6 +278,12 @@ class FCR_Geolocation {
 	/**
 	 * Resolve a country code for the current visitor (or a given IP), with caching.
 	 *
+	 * Cache layers:
+	 * - Per request: static array, always.
+	 * - Local providers (MMDB): a lookup is cheaper than a wp_options round trip, so they
+	 *   are only cached in a persistent object cache (group 'fcr_geo') when one exists.
+	 * - ipinfo API: persistent object cache when available, otherwise a transient.
+	 *
 	 * @param string|null $ip Optional IP; defaults to the detected client IP.
 	 * @return string|null Uppercase ISO code or null.
 	 */
@@ -281,26 +300,96 @@ class FCR_Geolocation {
 			return null;
 		}
 
-		$ttl       = (int) FCR_Settings::get( 'cache_ttl', 3600 );
-		$cache_key = 'fcr_geo_' . md5( FCR_Settings::get( 'provider' ) . '|' . $ip );
+		$provider_key = (string) FCR_Settings::get( 'provider', 'ipinfo_api' );
+		$memo_key     = $provider_key . '|' . $ip;
+		if ( ! isset( self::$memo[ $memo_key ] ) ) {
+			$country                 = self::cached_lookup( $provider_key, $ip );
+			self::$memo[ $memo_key ] = null === $country ? '' : $country;
+		}
 
-		if ( $ttl > 0 ) {
+		return '' === self::$memo[ $memo_key ] ? null : self::$memo[ $memo_key ];
+	}
+
+	/**
+	 * Look an IP up through the persistent cache that suits the provider.
+	 *
+	 * @param string $provider_key Provider setting value.
+	 * @param string $ip           IP address.
+	 * @return string|null
+	 */
+	private static function cached_lookup( $provider_key, $ip ) {
+		$ttl          = (int) FCR_Settings::get( 'cache_ttl', 3600 );
+		$object_cache = wp_using_ext_object_cache();
+		$local        = in_array( $provider_key, array( 'ipinfo_local', 'maxmind_local' ), true );
+
+		if ( $ttl <= 0 || ( $local && ! $object_cache ) ) {
+			return self::provider()->lookup( $ip );
+		}
+
+		$cache_key = self::cache_key( $provider_key, $ip );
+		if ( $object_cache ) {
+			$found  = false;
+			$cached = wp_cache_get( $cache_key, self::CACHE_GROUP, false, $found );
+		} else {
 			$cached = get_transient( $cache_key );
-			if ( false !== $cached ) {
-				return '' === $cached ? null : $cached;
-			}
+			$found  = false !== $cached;
+		}
+		if ( $found && is_string( $cached ) ) {
+			return '' === $cached ? null : $cached;
 		}
 
 		$provider = self::provider();
 		$country  = $provider->lookup( $ip );
 		$failed   = $provider instanceof FCR_Provider_Error_Aware && null !== $provider->last_error();
 
-		if ( $ttl > 0 ) {
-			// Cache negatives as empty string to avoid hammering the provider; a failed
-			// lookup (not a real "no country") is cached briefly so it is retried soon.
-			set_transient( $cache_key, null === $country ? '' : $country, $failed ? min( 60, $ttl ) : $ttl );
+		// Cache negatives as empty string to avoid hammering the provider; a failed
+		// lookup (not a real "no country") is cached briefly so it is retried soon.
+		$value  = null === $country ? '' : $country;
+		$expire = $failed ? min( 60, $ttl ) : $ttl;
+		if ( $object_cache ) {
+			wp_cache_set( $cache_key, $value, self::CACHE_GROUP, $expire );
+		} else {
+			set_transient( $cache_key, $value, $expire );
 		}
 
 		return $country;
+	}
+
+	/**
+	 * Persistent cache key for an IP: includes the cache generation, so entries written
+	 * before a provider change or a database update are ignored.
+	 *
+	 * @param string $provider_key Provider setting value.
+	 * @param string $ip           IP address.
+	 * @return string
+	 */
+	public static function cache_key( $provider_key, $ip ) {
+		return 'fcr_geo_' . self::cache_generation() . '_' . md5( $provider_key . '|' . $ip );
+	}
+
+	/**
+	 * Current cache generation (autoloaded option, created on first use).
+	 *
+	 * @return int
+	 */
+	public static function cache_generation() {
+		$gen = get_option( self::CACHE_GEN_OPTION, false );
+		if ( false === $gen ) {
+			$gen = 1;
+			add_option( self::CACHE_GEN_OPTION, $gen, '', true );
+		}
+		return (int) $gen;
+	}
+
+	/**
+	 * Invalidate every cached IP -> country entry by moving to a new generation.
+	 *
+	 * Called when the provider changes and after the local database is updated or deleted.
+	 *
+	 * @return void
+	 */
+	public static function bump_cache_generation() {
+		update_option( self::CACHE_GEN_OPTION, self::cache_generation() + 1, true );
+		self::$memo = array();
 	}
 }

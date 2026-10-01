@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.2.0
+- **Versión:** 1.3.0
 - **Licencia:** MIT
 
 ---
@@ -29,7 +29,7 @@ Menú lateral **F Country Redirect**, con tres pestañas:
 | **MaxMind License Key** | License key gratuita de tu cuenta MaxMind (GeoLite2). Se obtiene en `account.maxmind.com`. |
 | **Edición MaxMind** | Edition ID a descargar. Por defecto `GeoLite2-Country`. |
 | **Modo de caché** | `Servidor` (redirección PHP) o `Cliente` (JS + REST, para plugins de caché). |
-| **Caché de IP → País** | Segundos que se cachea el resultado de una IP (reduce consultas). Los errores de la API se cachean como máximo 60 segundos. |
+| **Caché de IP → País** | Segundos que se cachea el resultado de una IP. Dónde se guarda depende de la fuente (ver “Caché IP → País” en la sección 3). Los errores de la API se cachean como máximo 60 segundos. `0` desactiva la caché persistente. |
 | **Código de redirección** | `302` (temporal) o `301` (permanente). |
 | **Confiar en proxy** | Usa cabeceras `CF-Connecting-IP` / `X-Forwarded-For` / `X-Real-IP` (activá solo detrás de Cloudflare o proxy propio). Las cabeceras solo se aceptan si la conexión viene de un **proxy de confianza**. |
 | **Proxies de confianza** | Qué se considera proxy de confianza: rangos de **Cloudflare** (activado por defecto, filtrable con `fcr_cloudflare_ranges`), redes **privadas/locales** (10/8, 172.16/12, 192.168/16, 127/8, ::1, fc00::/7, fe80::/10; activado por defecto) y una lista propia de IPs o rangos CIDR (IPv4/IPv6, uno por línea o separados por coma). |
@@ -129,6 +129,17 @@ Visitante abre la página origen
   - **Todas** las respuestas, incluso `{"redirect":null}`, se envían con `Cache-Control: no-store, max-age=0` y los encabezados no-cache de WordPress, para que ningún CDN las guarde.
   - El destino no incluye los parámetros de la página: el script los agrega en el navegador si **Conservar parámetros de la URL** está activo.
 
+#### Caché IP → País
+
+| Fuente | Sin object cache persistente | Con object cache persistente (Redis, Memcached…) |
+| --- | --- | --- |
+| Base local (ipinfo / MaxMind) | Sin caché: cada consulta lee el archivo MMDB (~0,05 ms), más barato que ir a `wp_options`. No escribe nada en la base de datos. | `wp_cache_set()` en el grupo `fcr_geo` con el TTL configurado. |
+| ipinfo.io (API) | Transient (`fcr_geo_*`), como antes. | `wp_cache_set()` en el grupo `fcr_geo`. |
+
+- En todos los casos el resultado se recuerda además **durante la request** (memoria estática), así varias consultas de la misma IP no repiten el lookup.
+- Las claves incluyen una **generación** (opción `fcr_cache_gen`, autoload) que se incrementa al **cambiar la fuente de datos** en Ajustes y después de **actualizar o borrar la base local**: las entradas anteriores se ignoran y expiran solas.
+- El país nunca se guarda en una cookie del visitante: no puede elegir ni forzar su mercado.
+
 ### 3.1 Modo de prueba (simular el país)
 
 Para probar reglas sin depender de tu IP real:
@@ -168,7 +179,7 @@ Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP pu
 
 ## 6. Desinstalación
 
-Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, las opciones internas (`fcr_db_filename`, `fcr_db_source`, `fcr_last_import`, `fcr_provider_error`), el archivo MMDB descargado y su directorio (incluido el `.htaccess`; con `FCR_DATA_DIR` solo se borran los archivos propios del plugin), los transients (caché IP → País, contador y *circuit breaker* de la API, formularios de reglas) y cualquier tabla heredada de versiones anteriores.
+Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, las opciones internas (`fcr_db_filename`, `fcr_db_source`, `fcr_last_import`, `fcr_provider_error`, `fcr_cache_gen`), el archivo MMDB descargado y su directorio (incluido el `.htaccess`; con `FCR_DATA_DIR` solo se borran los archivos propios del plugin), los transients (caché IP → País, contador y *circuit breaker* de la API, formularios de reglas), el grupo `fcr_geo` del object cache (si el object cache permite vaciar grupos) y cualquier tabla heredada de versiones anteriores.
 
 ## 7. Estructura del código
 

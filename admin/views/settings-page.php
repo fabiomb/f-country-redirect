@@ -85,7 +85,10 @@ $cr = FCR_Settings::all();
 
 			<tr>
 				<th scope="row"><label for="fcr_ttl"><?php esc_html_e( 'Caché de IP → País (segundos)', 'f-country-redirect' ); ?></label></th>
-				<td><input type="number" min="0" step="60" id="fcr_ttl" name="cache_ttl" value="<?php echo esc_attr( $cr['cache_ttl'] ); ?>" class="small-text" /></td>
+				<td>
+					<input type="number" min="0" step="60" id="fcr_ttl" name="cache_ttl" value="<?php echo esc_attr( $cr['cache_ttl'] ); ?>" class="small-text" />
+					<p class="description"><?php esc_html_e( 'Con la API de ipinfo se usa el object cache persistente (Redis, Memcached) si hay uno y, si no, transients. Con base local solo se usa el object cache persistente: sin él, consultar el archivo MMDB es más rápido que la base de datos. 0 desactiva esta caché.', 'f-country-redirect' ); ?></p>
+				</td>
 			</tr>
 
 			<tr>

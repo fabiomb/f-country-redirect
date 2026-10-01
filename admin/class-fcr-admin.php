@@ -151,7 +151,11 @@ class FCR_Admin {
 			'test_mode'             => ! empty( $_POST['test_mode'] ),
 		);
 
+		$previous_provider = FCR_Settings::get( 'provider', 'ipinfo_api' );
 		FCR_Settings::update( $data );
+		if ( $previous_provider !== $provider ) {
+			FCR_Geolocation::bump_cache_generation(); // Cached answers came from the old source.
+		}
 		$this->redirect_with_notice( 'fcr-settings', 'saved' );
 	}
 

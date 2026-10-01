@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -43,8 +43,8 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.2.0 =
-* Rendimiento: el lector MMDB lee el archivo bajo demanda (fseek/fread) en lugar de cargarlo entero en memoria (~1 ms y +0,3 MB en vez de ~9 ms y +24 MB por request).
-* Lector robusto ante archivos corruptos; la descarga valida que la base resuelva el pais de 8.8.8.8.
+= 1.3.0 =
+* Rendimiento: con base local no se escriben transients (solo object cache persistente si existe); la API usa object cache o transients. Cache estatica por request.
+* Nueva generacion de cache (fcr_cache_gen) que invalida las entradas al cambiar la fuente o actualizar/borrar la base.
 
 Historial completo en CHANGELOG.md.

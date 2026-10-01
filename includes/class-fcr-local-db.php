@@ -395,6 +395,7 @@ class FCR_Local_Db {
 
 		update_option( 'fcr_db_source', $source );
 		update_option( 'fcr_last_import', time() );
+		FCR_Geolocation::bump_cache_generation(); // Answers from the previous file are stale.
 
 		$info             = self::info();
 		$info['insecure'] = self::$insecure_download; // Downloaded without SSL verification.
@@ -664,6 +665,7 @@ class FCR_Local_Db {
 		self::safe_unlink( self::db_path() );
 		delete_option( 'fcr_db_source' );
 		delete_option( 'fcr_last_import' );
+		FCR_Geolocation::bump_cache_generation();
 	}
 
 	/**

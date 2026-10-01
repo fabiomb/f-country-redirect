@@ -5,6 +5,23 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.3.0] - 2026-10-01
+
+### Rendimiento
+
+- Con base local (ipinfo o MaxMind) el resultado IP → país ya no se guarda en transients: sin object cache persistente cada consulta lee el archivo MMDB (más barato que las 2 filas de `wp_options` por visitante nuevo) y no se escribe nada en la base de datos; con object cache persistente se usa `wp_cache_set()` en el grupo `fcr_geo` con el TTL configurado ([#14](https://github.com/fabiomb/f-country-redirect/issues/14)).
+- Con la API de ipinfo se usa el object cache persistente cuando existe y, si no, transients como antes (los errores se siguen cacheando como máximo 60 segundos) ([#14](https://github.com/fabiomb/f-country-redirect/issues/14)).
+- Caché estática por request: varias consultas de la misma IP en una request no repiten el lookup ([#14](https://github.com/fabiomb/f-country-redirect/issues/14)).
+
+### Agregado
+
+- Generación de caché (opción `fcr_cache_gen`, autoload) incluida en las claves `fcr_geo_<gen>_<md5>`: se incrementa al cambiar la fuente de datos y después de actualizar o borrar la base local, así las respuestas anteriores se ignoran ([#14](https://github.com/fabiomb/f-country-redirect/issues/14)).
+- Descripción del ajuste “Caché de IP → País” explicando dónde se guarda según la fuente ([#14](https://github.com/fabiomb/f-country-redirect/issues/14)).
+
+### Cambiado
+
+- La desinstalación borra también `fcr_cache_gen` y vacía el grupo `fcr_geo` del object cache cuando este lo permite ([#14](https://github.com/fabiomb/f-country-redirect/issues/14)).
+
 ## [1.2.0] - 2026-10-01
 
 ### Rendimiento
