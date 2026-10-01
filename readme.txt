@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.9.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -44,8 +44,8 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.8.0 =
-* Actualizacion automatica de la base local con WP-Cron (semanal por defecto, diaria o desactivada), con el resultado y la proxima ejecucion en Base de datos.
-* Avisos si la actualizacion automatica falla o la base tiene mas de 30 dias.
+= 1.9.0 =
+* Nueva pantalla Diagnostico: tu conexion (IP, cabeceras, pais), probar una IP o un pais contra todas las reglas sin usar la cache, estado general.
+* Estadisticas opcionales de redirecciones por regla, pais y dia (sin IPs).
 
 Historial completo en CHANGELOG.md.

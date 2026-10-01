@@ -105,7 +105,8 @@ class FCR_Frontend {
 		}
 
 		$page_id = FCR_Plugin::current_page_id();
-		if ( ! FCR_Rules::find_by_source( $page_id ) || self::is_excluded_visitor( $page_id ) ) {
+		$rule    = FCR_Rules::find_by_source( $page_id );
+		if ( ! $rule || self::is_excluded_visitor( $page_id ) ) {
 			return;
 		}
 
@@ -113,6 +114,7 @@ class FCR_Frontend {
 		$target  = FCR_Redirect_Engine::resolve( $page_id, $country );
 
 		if ( $target ) {
+			FCR_Stats::record( $rule['id'], $country );
 			if ( FCR_Settings::get( 'preserve_query', true ) && ! empty( $_SERVER['QUERY_STRING'] ) ) {
 				// Raw on purpose: with_query() keeps the original encoding and escapes the result.
 				$query  = wp_unslash( $_SERVER['QUERY_STRING'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized

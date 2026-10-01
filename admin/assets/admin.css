@@ -204,3 +204,16 @@
 .fcr-wrap .fcr-warning {
 	color: #8a2424;
 }
+
+.fcr-diag-table th {
+	width: 220px;
+}
+
+.fcr-health-warning td {
+	color: #8a5a00;
+}
+
+.fcr-health-error td {
+	color: #d63638;
+	font-weight: 600;
+}

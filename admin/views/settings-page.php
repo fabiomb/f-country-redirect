@@ -160,7 +160,8 @@ $cr = FCR_Settings::all();
 					<label><input type="checkbox" name="trust_proxy" value="1" <?php checked( $cr['trust_proxy'] ); ?> /> <?php esc_html_e( 'Confiar en cabeceras de proxy (Cloudflare / X-Forwarded-For)', 'f-country-redirect' ); ?></label><br />
 					<label><input type="checkbox" name="skip_logged_in" value="1" <?php checked( $cr['skip_logged_in'] ); ?> /> <?php esc_html_e( 'No redirigir a usuarios que pueden editar la página (editores y administradores)', 'f-country-redirect' ); ?></label><br />
 					<label><input type="checkbox" name="skip_bots" value="1" <?php checked( $cr['skip_bots'] ); ?> /> <?php esc_html_e( 'No redirigir a bots / crawlers', 'f-country-redirect' ); ?></label><br />
-					<label><input type="checkbox" name="preserve_query" value="1" <?php checked( $cr['preserve_query'] ); ?> /> <?php esc_html_e( 'Conservar parámetros de la URL (utm_*, gclid…) al redirigir', 'f-country-redirect' ); ?></label>
+					<label><input type="checkbox" name="preserve_query" value="1" <?php checked( $cr['preserve_query'] ); ?> /> <?php esc_html_e( 'Conservar parámetros de la URL (utm_*, gclid…) al redirigir', 'f-country-redirect' ); ?></label><br />
+					<label><input type="checkbox" name="stats_enabled" value="1" <?php checked( ! empty( $cr['stats_enabled'] ) ); ?> /> <?php esc_html_e( 'Registrar estadísticas de redirecciones por regla, país y día (sin IPs; se ven en Diagnóstico)', 'f-country-redirect' ); ?></label>
 				</td>
 			</tr>
 

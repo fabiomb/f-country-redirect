@@ -5,6 +5,18 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.9.0] - 2026-10-01
+
+### Agregado
+
+- Pantalla **Diagnóstico** (`manage_options`): “Tu conexión” (IP detectada, `REMOTE_ADDR`, cabeceras de proxy y de país con si se tienen en cuenta o por qué se ignoran, fuente y respaldo, país resuelto y tiempo, sin usar la caché), “Probar una IP o un país” (resolución sin leer ni escribir la caché y, para cada regla, si redirige, permanece, no tiene destino o el destino no está publicado) y “Estado” (fuente, último error de la API, base local y su antigüedad, actualización automática, modo de caché, código de redirección, modo de prueba, parámetros, proxies, estadísticas) ([#21](https://github.com/fabiomb/f-country-redirect/issues/21)).
+- Estadísticas opcionales (ajuste `stats_enabled`, desactivado por defecto): redirecciones emitidas por regla × país × día, sin IPs, en la opción `fcr_stats` (sin autoload) con 90 días de historia; se cuentan en modo Servidor y en el endpoint REST cuando devuelve un destino, nunca las visitas simuladas. Con object cache persistente se acumulan y se escriben como máximo cada 5 minutos. Tabla de los últimos 30 días y botón “Reiniciar estadísticas” ([#21](https://github.com/fabiomb/f-country-redirect/issues/21)).
+- `FCR_Redirect_Engine::explain()`: qué hace una regla para un país (`redirect`, `stay`, `none`, `unavailable`) sin depender de la request; `resolve()` lo usa ([#21](https://github.com/fabiomb/f-country-redirect/issues/21)).
+
+### Cambiado
+
+- La desinstalación borra también `fcr_stats` y el grupo `fcr_stats` del object cache ([#21](https://github.com/fabiomb/f-country-redirect/issues/21)).
+
 ## [1.8.0] - 2026-10-01
 
 ### Agregado

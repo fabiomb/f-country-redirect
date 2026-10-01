@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.8.0
+- **Versión:** 1.9.0
 - **Licencia:** MIT
 
 ---
@@ -16,7 +16,7 @@ Redirección de visitantes por país detectado a partir de su IP, con reglas por
 
 ## 2. Configuración
 
-Menú lateral **F Country Redirect**, con tres pestañas:
+Menú lateral **F Country Redirect**, con cuatro pestañas (Reglas, Ajustes, Base de datos y Diagnóstico):
 
 ### 2.1 Ajustes
 
@@ -40,6 +40,7 @@ Menú lateral **F Country Redirect**, con tres pestañas:
 | **No redirigir a usuarios que pueden editar la página** | Los usuarios que pueden editar la página origen (editores, administradores, su autor) la navegan sin ser redirigidos. Las vistas previas y el Personalizador nunca redirigen. Filtro `fcr_skip_visitor` (`bool $skip`, `int $page_id`) para ajustar la exclusión. |
 | **No redirigir a bots** | Evita redirigir crawlers (SEO / previews). |
 | **Conservar parámetros de la URL** | Activado por defecto. Al redirigir se agregan al destino los parámetros de la URL del visitante (`utm_*`, `gclid`, etc.), salvo `fcr_country`, las variables de ruteo de WordPress (por ejemplo `page_id` con permalinks planos) y los que el destino ya tenga (gana el valor del destino). En modo Cliente lo hace el script en el navegador y también conserva el `#hash`. |
+| **Estadísticas** | Desactivado por defecto. Cuenta las redirecciones emitidas por regla, país y día, sin IPs (ver 2.5). |
 | **Modo de prueba** | Permite simular el país con `?fcr_country=XX` en la URL (ver sección 3.1). |
 
 > **Seguridad:** activá "Confiar en proxy" únicamente si tu sitio está realmente detrás de un proxy confiable. Aun activado, si la conexión (`REMOTE_ADDR`) no viene de un proxy de confianza se ignoran todas las cabeceras, así nadie puede falsear su país enviándolas directamente. `CF-Connecting-IP` solo se acepta desde IPs de Cloudflare; en `X-Forwarded-For` se toma la primera IP no confiable recorriendo la lista **de derecha a izquierda** (las entradas de la izquierda las puede inventar el cliente).
@@ -181,6 +182,16 @@ Variable del servidor: `GEOIP_COUNTRY_CODE` (la de por defecto). Si nginx es un 
 
 Variable del servidor: `MM_COUNTRY_CODE` (también se encuentra como `REDIRECT_MM_COUNTRY_CODE`).
 
+### 2.5 Diagnóstico
+
+Pestaña **Diagnóstico** (requiere `manage_options`):
+
+- **Tu conexión:** IP detectada, `REMOTE_ADDR`, las cabeceras presentes (`CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP`, `CF-IPCountry` y, con la fuente servidor / CDN, la variable configurada) indicando si se tienen en cuenta o por qué se ignoran, la fuente (y su respaldo), el país resuelto y el tiempo que tardó. Es la request del propio panel, que pasa por el mismo CDN / proxy que los visitantes; no lee ni escribe la caché IP → País (con la API de ipinfo hace una consulta real).
+- **Probar una IP o un país:** resuelve una IP con la fuente activa (o su respaldo) **sin caché**, o usa directamente un código de país, y muestra para **cada regla** qué pasaría: redirige (con la URL), permanece en la página origen, sin redirección (no hay destino) o destino no publicado; las reglas inactivas o sin efecto (otra regla anterior con la misma página origen) se marcan como tales. No depende de la URL actual.
+- **Estado:** fuente y su estado, último error de la API, base local (tipo, tamaño, fecha y antigüedad), actualización automática (próxima y última), modo de caché, código de redirección, modo de prueba (alerta si está activo), conservar parámetros, configuración de proxies y estadísticas.
+- **Estadísticas** (opcional, ajuste **Estadísticas**, desactivado por defecto): contadores agregados por regla × país × día, **sin IPs**, en la opción `fcr_stats` (sin autoload), con los últimos **90 días** (lo más viejo se borra al escribir). Se cuenta cada redirección emitida: en modo Servidor al redirigir y en modo Cliente cuando el endpoint REST devuelve un destino; las visitas simuladas con `?fcr_country` no cuentan. La pantalla muestra el total de los últimos 30 días por regla y país y permite **Reiniciar estadísticas**.
+  - **Costo:** sin object cache persistente, cada redirección lee y reescribe `fcr_stats` (una lectura y una escritura en la base de datos). Con object cache persistente (Redis, Memcached) los conteos se acumulan en el object cache y se escriben como máximo cada 5 minutos (o al abrir Diagnóstico); con mucha concurrencia o si el object cache descarta el buffer se pueden perder algunos conteos, así que los números son aproximados.
+
 ## 3. Cómo funciona
 
 ```
@@ -257,7 +268,7 @@ Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP pu
 
 ## 6. Desinstalación
 
-Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, las opciones internas (`fcr_db_filename`, `fcr_db_source`, `fcr_last_import`, `fcr_provider_error`, `fcr_cache_gen`, `fcr_db_auto_update_last`), el evento de WP-Cron `fcr_db_auto_update`, el archivo MMDB descargado y su directorio (incluido el `.htaccess`; con `FCR_DATA_DIR` solo se borran los archivos propios del plugin), los transients (caché IP → País, contador y *circuit breaker* de la API, formularios de reglas), el grupo `fcr_geo` del object cache (si el object cache permite vaciar grupos) y cualquier tabla heredada de versiones anteriores.
+Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, las opciones internas (`fcr_db_filename`, `fcr_db_source`, `fcr_last_import`, `fcr_provider_error`, `fcr_cache_gen`, `fcr_db_auto_update_last`, `fcr_stats`), el evento de WP-Cron `fcr_db_auto_update`, el archivo MMDB descargado y su directorio (incluido el `.htaccess`; con `FCR_DATA_DIR` solo se borran los archivos propios del plugin), los transients (caché IP → País, contador y *circuit breaker* de la API, formularios de reglas), los grupos `fcr_geo` y `fcr_stats` del object cache (si el object cache permite vaciar grupos) y cualquier tabla heredada de versiones anteriores.
 
 ## 7. Estructura del código
 
@@ -274,6 +285,8 @@ f-country-redirect/
 │  ├─ class-fcr-redirect-engine.php  Decisión de destino + anti-loop
 │  ├─ class-fcr-mmdb-reader.php      Lector MMDB puro en PHP (acceso aleatorio al archivo en disco)
 │  ├─ class-fcr-local-db.php         Descarga/actualiza y consulta el archivo MMDB
+│  ├─ class-fcr-auto-update.php      Actualización automática de la base (WP-Cron)
+│  ├─ class-fcr-stats.php            Estadísticas agregadas opcionales
 │  ├─ class-fcr-frontend.php         Redirección server-side y script inline del modo cliente
 │  ├─ class-fcr-rest.php             Endpoint REST /resolve
 │  └─ providers/
@@ -282,7 +295,7 @@ f-country-redirect/
 │     ├─ class-fcr-provider-ipinfo-api.php  API con circuit breaker y registro de errores
 │     ├─ class-fcr-provider-local.php  Lookup contra el archivo MMDB
 │     └─ class-fcr-provider-server-header.php  País del servidor / CDN (CF-IPCountry, GEOIP_*) con respaldo
-├─ admin/                            UI de administración
+├─ admin/                            UI de administración (incluye class-fcr-diagnostics.php)
 ├─ languages/                        Traducciones (text domain f-country-redirect)
 └─ public/assets/f-country-redirect.js  Cliente del modo caché (se imprime inline en el <head>)
 ```

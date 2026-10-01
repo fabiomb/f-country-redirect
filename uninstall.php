@@ -19,6 +19,7 @@ delete_option( 'fcr_db_filename' );
 delete_option( 'fcr_provider_error' );
 delete_option( 'fcr_cache_gen' );
 delete_option( 'fcr_db_auto_update_last' );
+delete_option( 'fcr_stats' );
 wp_clear_scheduled_hook( 'fcr_db_auto_update' );
 delete_transient( 'fcr_api_errors' );
 delete_transient( 'fcr_api_breaker' );
@@ -26,6 +27,7 @@ delete_transient( 'fcr_api_breaker' );
 // IP -> country entries in a persistent object cache (they also expire on their own).
 if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_group' ) ) {
 	wp_cache_flush_group( 'fcr_geo' );
+	wp_cache_flush_group( 'fcr_stats' );
 }
 
 $table = $wpdb->prefix . 'fcr_ip2location';

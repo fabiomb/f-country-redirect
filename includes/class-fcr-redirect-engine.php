@@ -24,26 +24,54 @@ class FCR_Redirect_Engine {
 		if ( ! $rule ) {
 			return null;
 		}
+		$outcome = self::explain( $rule, $country );
+		return 'redirect' === $outcome['action'] ? $outcome['url'] : null;
+	}
 
-		$destination = self::match_destination( $rule, $country );
-		if ( '' === $destination || null === $destination ) {
-			return null;
+	/**
+	 * What a rule does for a country, without depending on the current request.
+	 *
+	 * @param array       $rule    Rule data.
+	 * @param string|null $country ISO country code (uppercase) or null.
+	 * @return array {
+	 *     @type string      $action      'redirect' | 'stay' (destination is the source page) |
+	 *                                    'none' (no destination) | 'unavailable' (page not
+	 *                                    published / missing, or invalid URL).
+	 *     @type string|null $url         Target URL for 'redirect'.
+	 *     @type string      $destination Matched destination value (page id or URL).
+	 * }
+	 */
+	public static function explain( array $rule, $country ) {
+		$page_id     = isset( $rule['source_id'] ) ? (int) $rule['source_id'] : 0;
+		$destination = trim( (string) self::match_destination( $rule, $country ) );
+		$outcome     = array(
+			'action'      => 'none',
+			'url'         => null,
+			'destination' => $destination,
+		);
+		if ( '' === $destination ) {
+			return $outcome;
+		}
+
+		// Loop guard: never redirect a page to itself (destination equal to the source means "stay").
+		if ( is_numeric( $destination ) && (int) $destination === $page_id ) {
+			$outcome['action'] = 'stay';
+			return $outcome;
 		}
 
 		$target = self::destination_url( $destination );
 		if ( ! $target ) {
-			return null;
-		}
-
-		// Loop guard: never redirect a page to itself (destination equal to the source means "stay").
-		if ( is_numeric( $destination ) && (int) $destination === (int) $page_id ) {
-			return null;
+			$outcome['action'] = 'unavailable';
+			return $outcome;
 		}
 		if ( self::same_location( $target, $page_id ) ) {
-			return null;
+			$outcome['action'] = 'stay';
+			return $outcome;
 		}
 
-		return $target;
+		$outcome['action'] = 'redirect';
+		$outcome['url']    = $target;
+		return $outcome;
 	}
 
 	/**

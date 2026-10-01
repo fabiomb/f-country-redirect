@@ -62,6 +62,7 @@ class FCR_Admin {
 		add_submenu_page( 'fcr-rules', __( 'Reglas', 'f-country-redirect' ), __( 'Reglas', 'f-country-redirect' ), 'manage_options', 'fcr-rules', array( $this, 'render_rules' ) );
 		add_submenu_page( 'fcr-rules', __( 'Ajustes', 'f-country-redirect' ), __( 'Ajustes', 'f-country-redirect' ), 'manage_options', 'fcr-settings', array( $this, 'render_settings' ) );
 		add_submenu_page( 'fcr-rules', __( 'Base de datos', 'f-country-redirect' ), __( 'Base de datos', 'f-country-redirect' ), 'manage_options', 'fcr-database', array( $this, 'render_database' ) );
+		add_submenu_page( 'fcr-rules', __( 'Diagnóstico', 'f-country-redirect' ), __( 'Diagnóstico', 'f-country-redirect' ), 'manage_options', 'fcr-diagnostics', array( $this, 'render_diagnostics' ) );
 	}
 
 	/**
@@ -129,6 +130,10 @@ class FCR_Admin {
 			$this->save_rule();
 		} elseif ( 'delete_rule' === $action ) {
 			$this->delete_rule();
+		} elseif ( 'reset_stats' === $action ) {
+			check_admin_referer( FCR_Diagnostics::RESET_NONCE );
+			FCR_Stats::reset();
+			$this->redirect_with_notice( 'fcr-diagnostics', 'stats_reset' );
 		}
 	}
 
@@ -185,6 +190,7 @@ class FCR_Admin {
 			'skip_bots'              => ! empty( $_POST['skip_bots'] ),
 			'redirect_status'        => isset( $_POST['redirect_status'] ) && in_array( absint( $_POST['redirect_status'] ), array( 301, 302, 307 ), true ) ? absint( $_POST['redirect_status'] ) : 302,
 			'preserve_query'         => ! empty( $_POST['preserve_query'] ),
+			'stats_enabled'          => ! empty( $_POST['stats_enabled'] ),
 			'test_mode'              => ! empty( $_POST['test_mode'] ),
 		);
 
@@ -520,6 +526,15 @@ class FCR_Admin {
 	}
 
 	/**
+	 * Render the diagnostics page.
+	 *
+	 * @return void
+	 */
+	public function render_diagnostics() {
+		require FCR_PATH . 'admin/views/diagnostics-page.php';
+	}
+
+	/**
 	 * Render the database page.
 	 *
 	 * @return void
@@ -606,8 +621,9 @@ class FCR_Admin {
 		}
 		$notice = sanitize_key( wp_unslash( $_GET['fcr_notice'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$map    = array(
-			'saved'   => __( 'Cambios guardados.', 'f-country-redirect' ),
-			'deleted' => __( 'Regla eliminada.', 'f-country-redirect' ),
+			'saved'       => __( 'Cambios guardados.', 'f-country-redirect' ),
+			'deleted'     => __( 'Regla eliminada.', 'f-country-redirect' ),
+			'stats_reset' => __( 'Estadísticas reiniciadas.', 'f-country-redirect' ),
 		);
 		if ( isset( $map[ $notice ] ) ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $map[ $notice ] ) . '</p></div>';

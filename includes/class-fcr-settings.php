@@ -42,6 +42,7 @@ class FCR_Settings {
 			'skip_bots'              => true,          // Do not redirect known crawlers.
 			'redirect_status'        => 302,           // 302 | 307 | 301 (advanced, discouraged).
 			'preserve_query'         => true,          // Forward the visitor's query args (utm_*, gclid…) to the target.
+			'stats_enabled'          => false,         // Opt-in aggregated redirect counters (rule x country x day, no IPs).
 			'test_mode'              => false,         // Allow simulating the country via the fcr_country URL param.
 		);
 	}

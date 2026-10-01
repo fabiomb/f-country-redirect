@@ -69,6 +69,10 @@ class FCR_Rest {
 
 		$country              = FCR_Geolocation::resolve_country();
 		$response['redirect'] = FCR_Redirect_Engine::resolve( $page_id, $country );
+		if ( null !== $response['redirect'] ) {
+			$rule = FCR_Rules::find_by_source( $page_id );
+			FCR_Stats::record( $rule['id'], $country );
+		}
 
 		return $this->respond( $response );
 	}
