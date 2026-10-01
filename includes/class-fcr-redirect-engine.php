@@ -35,11 +35,11 @@ class FCR_Redirect_Engine {
 			return null;
 		}
 
-		// Loop guard: never redirect a page to itself.
+		// Loop guard: never redirect a page to itself (destination equal to the source means "stay").
 		if ( is_numeric( $destination ) && (int) $destination === (int) $page_id ) {
 			return null;
 		}
-		if ( self::same_location( $target ) ) {
+		if ( self::same_location( $target, $page_id ) ) {
 			return null;
 		}
 
@@ -95,19 +95,71 @@ class FCR_Redirect_Engine {
 	}
 
 	/**
-	 * Whether a target URL points to the current request (path comparison).
+	 * Whether a target URL points to the source page itself.
 	 *
-	 * @param string $target Absolute URL.
+	 * Compares against the canonical URL of the source page (not the current
+	 * request), so server mode and the REST endpoint behave the same.
+	 *
+	 * @param string $target  Absolute URL.
+	 * @param int    $page_id Source page id.
 	 * @return bool
 	 */
-	private static function same_location( $target ) {
-		$current_path = isset( $_SERVER['REQUEST_URI'] ) ? wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ) : '';
-		$target_path  = wp_parse_url( $target, PHP_URL_PATH );
-
-		if ( ! $current_path || ! $target_path ) {
+	private static function same_location( $target, $page_id ) {
+		$page_id = (int) $page_id;
+		if ( $page_id <= 0 ) {
 			return false;
 		}
 
-		return untrailingslashit( $current_path ) === untrailingslashit( $target_path );
+		$target_key = self::normalize_url( $target );
+		if ( null === $target_key ) {
+			return false;
+		}
+
+		$source     = get_permalink( $page_id );
+		$source_key = $source ? self::normalize_url( $source ) : null;
+		if ( null !== $source_key && $source_key === $target_key ) {
+			return true;
+		}
+
+		// Internal URL: resolve it to a post id and compare with the source.
+		$home_host   = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$target_host = strtolower( (string) wp_parse_url( $target, PHP_URL_HOST ) );
+		if ( '' !== $home_host && $home_host === $target_host ) {
+			return url_to_postid( $target ) === $page_id;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Normalize a URL into a comparable key: host, path and query.
+	 *
+	 * Ignores scheme, default ports, fragment, trailing slash and the
+	 * fcr_country test param; query args are compared as a sorted set.
+	 *
+	 * @param string $url Absolute URL.
+	 * @return string|null Comparable key, or null when the URL has no host.
+	 */
+	private static function normalize_url( $url ) {
+		$parts = wp_parse_url( trim( (string) $url ) );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+			return null;
+		}
+
+		$host = strtolower( $parts['host'] );
+		if ( isset( $parts['port'] ) && ! in_array( (int) $parts['port'], array( 80, 443 ), true ) ) {
+			$host .= ':' . (int) $parts['port'];
+		}
+
+		$path = isset( $parts['path'] ) ? untrailingslashit( rawurldecode( $parts['path'] ) ) : '';
+
+		$args = array();
+		if ( ! empty( $parts['query'] ) ) {
+			wp_parse_str( $parts['query'], $args );
+		}
+		unset( $args['fcr_country'] );
+		ksort( $args );
+
+		return $host . $path . '?' . http_build_query( $args );
 	}
 }

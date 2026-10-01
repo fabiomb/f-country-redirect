@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.0.0
+- **Versión:** 1.1.1
 - **Licencia:** MIT
 
 ---
@@ -80,7 +80,7 @@ Visitante abre la página origen
 ```
 
 - El país se resuelve **siempre en el servidor** (por IP). El modo Cliente solo cambia *dónde* se dispara la redirección, para no romper la caché de página.
-- **Prevención de loops:** nunca se redirige una página hacia sí misma (comparación por ID y por ruta de URL).
+- **Prevención de loops:** nunca se redirige una página hacia sí misma (comparación por ID y por URL canónica de la página origen: host, ruta y query string normalizados). Que el destino sea la misma página origen significa "quedarse".
 - **Endpoint REST:** `GET /wp-json/f-country-redirect/v1/resolve?page_id=ID` → `{ "redirect": "https://…" | null }` (respuesta no cacheable).
 
 ### 3.1 Modo de prueba (simular el país)
