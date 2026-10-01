@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.12.0
+- **Versión:** 1.13.0
 - **Licencia:** MIT
 
 ---
@@ -233,6 +233,25 @@ Con **Ajustes → hreflang automático** activo (desactivado por defecto, para n
 - **Dónde se imprime:** en la página origen y en cada página **destino del sitio** que forma parte del conjunto, con el mismo listado en todas (enlaces recíprocos y auto-referencia, como pide Google). Los destinos con URL externa se incluyen como alternativas, pero obviamente solo se imprimen en tus páginas. Un grupo cuyo destino es la propia página origen (“permanecer”) usa la URL de la página origen.
 - Se omiten las páginas no publicadas, las reglas inactivas o sin efecto y, si el plugin está desactivado, no se imprime nada.
 
+### 2.7 Exportar e importar (y WP-CLI)
+
+En **Reglas → Herramientas** (requiere `manage_options`):
+
+- **Exportar** descarga un JSON `{ plugin, version, exported_at, site_url, rules: [...], settings? }`. Cada referencia a una página o entrada del sitio lleva también su `slug`, `path` (relativo al inicio) y tipo (`source_ref`, `default_destination_ref`, `destination_ref`), para poder encontrarla en otro sitio. Con la opción de ajustes se incluyen los ajustes, **nunca** el token de ipinfo ni la license key de MaxMind.
+- **Importar** (JSON de hasta 1 MB) en modo **Reemplazar** o **Agregar** (las reglas agregadas reciben ids nuevos). Cada referencia se busca por ID con el mismo slug, después por ruta y por último por slug. Una regla con páginas que no se encuentran se importa **desactivada** con un aviso; cada regla pasa por la misma validación que el formulario y las que tienen errores se omiten. Al terminar se muestra un resumen. Opcionalmente se importan los ajustes del archivo: solo claves conocidas, con tipos y valores válidos, y sin tocar las credenciales.
+
+**WP-CLI** (solo se carga cuando corre WP-CLI):
+
+| Comando | Uso |
+| --- | --- |
+| `wp fcr rules list [--format=table\|json\|csv\|yaml]` | Lista las reglas. |
+| `wp fcr rules export [--file=<archivo>] [--settings]` | Exporta el JSON (a un archivo o a la salida). |
+| `wp fcr rules import <archivo> [--mode=replace\|append] [--dry-run] [--settings]` | Importa; con `--dry-run` solo informa. |
+| `wp fcr db update` | Descarga e instala la base local de la fuente activa (mismo bloqueo que el botón). |
+| `wp fcr db info [--format=…]` | Estado de la base local y de la actualización automática. |
+| `wp fcr lookup <ip>` | País de una IP con la fuente activa, sin caché. |
+| `wp fcr resolve <page_id> <país>` | Qué haría la regla de ese contenido para un país (`redirect`, `stay`, `none`, `unavailable`). |
+
 ## 3. Cómo funciona
 
 ```
@@ -330,6 +349,8 @@ f-country-redirect/
 │  ├─ class-fcr-auto-update.php      Actualización automática de la base (WP-Cron)
 │  ├─ class-fcr-stats.php            Estadísticas agregadas opcionales
 │  ├─ class-fcr-hreflang.php         hreflang automático (opcional)
+│  ├─ class-fcr-transfer.php         Exportar / importar JSON
+│  ├─ class-fcr-cli.php              Comandos WP-CLI (wp fcr …)
 │  ├─ class-fcr-frontend.php         Redirección server-side y script inline del modo cliente
 │  ├─ class-fcr-rest.php             Endpoint REST /resolve
 │  └─ providers/

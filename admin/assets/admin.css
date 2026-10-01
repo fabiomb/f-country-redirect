@@ -230,3 +230,13 @@
 .fcr-wrap .fcr-hreflang {
 	width: 110px;
 }
+
+.fcr-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 24px;
+}
+
+.fcr-tools form {
+	flex: 1 1 320px;
+}

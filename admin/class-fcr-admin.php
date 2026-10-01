@@ -134,7 +134,50 @@ class FCR_Admin {
 			check_admin_referer( FCR_Diagnostics::RESET_NONCE );
 			FCR_Stats::reset();
 			$this->redirect_with_notice( 'fcr-diagnostics', 'stats_reset' );
+		} elseif ( 'export_rules' === $action ) {
+			$this->export_rules();
+		} elseif ( 'import_rules' === $action ) {
+			$this->import_rules();
 		}
+	}
+
+	/**
+	 * Download the rules (and optionally the settings, without credentials) as JSON.
+	 *
+	 * @return void
+	 */
+	private function export_rules() {
+		check_admin_referer( 'fcr_export' );
+		$json = FCR_Transfer::export_json( ! empty( $_POST['with_settings'] ) );
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="f-country-redirect-' . gmdate( 'Ymd-His' ) . '.json"' );
+		echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON download.
+		exit;
+	}
+
+	/**
+	 * Import an uploaded JSON file and come back with a summary.
+	 *
+	 * @return void
+	 */
+	private function import_rules() {
+		check_admin_referer( 'fcr_import' );
+		$file = isset( $_FILES['fcr_import_file'] ) ? $_FILES['fcr_import_file'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only the tmp file is read.
+		if ( ! $file || ! isset( $file['error'], $file['tmp_name'], $file['size'] ) || UPLOAD_ERR_OK !== (int) $file['error'] || ! is_uploaded_file( $file['tmp_name'] ) ) {
+			$report = new WP_Error( 'fcr_import_upload', __( 'No se recibió ningún archivo.', 'f-country-redirect' ) );
+		} elseif ( (int) $file['size'] > FCR_Transfer::MAX_BYTES ) {
+			$report = new WP_Error( 'fcr_import_size', __( 'El archivo es demasiado grande (máximo 1 MB).', 'f-country-redirect' ) );
+		} else {
+			$report = FCR_Transfer::import(
+				(string) file_get_contents( $file['tmp_name'] ), // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+				isset( $_POST['import_mode'] ) && 'append' === $_POST['import_mode'] ? 'append' : 'replace',
+				false,
+				! empty( $_POST['with_settings'] )
+			);
+		}
+		set_transient( 'fcr_import_report_' . get_current_user_id(), is_wp_error( $report ) ? array( 'error' => $report->get_error_message() ) : $report, 5 * MINUTE_IN_SECONDS );
+		$this->redirect_with_notice( 'fcr-rules', 'imported' );
 	}
 
 	/**

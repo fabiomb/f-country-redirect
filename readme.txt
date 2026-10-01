@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.12.0
+Stable tag: 1.13.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -44,7 +44,8 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.12.0 =
-* Origenes mas alla de las paginas: cualquier contenido publico por ID o una ruta de URL (exacta, prefijo /tienda/* o expresion regular), tambien en modo cliente.
+= 1.13.0 =
+* Exportar / importar reglas (y ajustes sin credenciales) en JSON con remapeo de paginas por slug o ruta.
+* Comandos WP-CLI: wp fcr rules list|export|import, wp fcr db update|info, wp fcr lookup, wp fcr resolve.
 
 Historial completo en CHANGELOG.md.

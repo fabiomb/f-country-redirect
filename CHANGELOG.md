@@ -5,6 +5,15 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.13.0] - 2026-10-01
+
+### Agregado
+
+- **Exportar / importar** reglas en JSON desde **Reglas → Herramientas** (`manage_options` + nonce): `{ plugin, version, exported_at, site_url, rules, settings? }`. Cada referencia interna lleva `slug`, `path` y tipo para encontrarla en otro sitio; los ajustes opcionales nunca incluyen el token de ipinfo ni la license key de MaxMind ([#23](https://github.com/fabiomb/f-country-redirect/issues/23)).
+- Importación (hasta 1 MB) en modo reemplazar o agregar: remapeo por ID + slug, ruta o slug; reglas con referencias sin encontrar se importan desactivadas con aviso; cada regla pasa por `FCR_Rules::validate()` y las que tienen errores se omiten; ids nuevos al agregar; resumen al terminar. Ajustes opcionales: solo claves conocidas, saneadas y sin credenciales ([#23](https://github.com/fabiomb/f-country-redirect/issues/23)).
+- Comandos **WP-CLI** (solo con WP-CLI): `wp fcr rules list|export|import` (con `--dry-run`), `wp fcr db update|info`, `wp fcr lookup <ip>` y `wp fcr resolve <page_id> <país>` ([#23](https://github.com/fabiomb/f-country-redirect/issues/23)).
+- `FCR_Transfer` (export/import/remapeo) y `FCR_Rules::replace_all()` ([#23](https://github.com/fabiomb/f-country-redirect/issues/23)).
+
 ## [1.12.0] - 2026-10-01
 
 ### Agregado

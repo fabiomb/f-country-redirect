@@ -86,6 +86,16 @@ class FCR_Rules {
 	}
 
 	/**
+	 * Replace every rule (import).
+	 *
+	 * @param array $rules Rules.
+	 * @return void
+	 */
+	public static function replace_all( array $rules ) {
+		update_option( self::OPTION, array_values( $rules ) );
+	}
+
+	/**
 	 * Delete a rule by id.
 	 *
 	 * @param string $id Rule id.

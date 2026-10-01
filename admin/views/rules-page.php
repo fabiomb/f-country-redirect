@@ -99,6 +99,27 @@ endif;
 		</div>
 	<?php endif; ?>
 
+	<?php
+	$fcr_import = get_transient( 'fcr_import_report_' . $fcr_user );
+	if ( false !== $fcr_import ) {
+		delete_transient( 'fcr_import_report_' . $fcr_user );
+	}
+	?>
+	<?php if ( is_array( $fcr_import ) && isset( $fcr_import['error'] ) ) : ?>
+		<div class="notice notice-error"><p><?php echo esc_html( $fcr_import['error'] ); ?></p></div>
+	<?php elseif ( is_array( $fcr_import ) && isset( $fcr_import['imported'] ) ) : ?>
+		<div class="notice <?php echo ( $fcr_import['disabled'] || $fcr_import['skipped'] ) ? 'notice-warning' : 'notice-success'; ?>">
+			<p><strong><?php echo esc_html( sprintf( /* translators: 1: imported, 2: disabled, 3: skipped. */ __( 'Importación: %1$d reglas importadas (%2$d desactivadas por páginas que no existen en este sitio), %3$d omitidas.', 'f-country-redirect' ), $fcr_import['imported'], $fcr_import['disabled'], $fcr_import['skipped'] ) ); ?></strong><?php echo $fcr_import['settings'] ? ' ' . esc_html__( 'También se importaron los ajustes.', 'f-country-redirect' ) : ''; ?></p>
+			<?php if ( $fcr_import['messages'] ) : ?>
+				<ul class="fcr-messages">
+					<?php foreach ( $fcr_import['messages'] as $fcr_message ) : ?>
+						<li><?php echo esc_html( $fcr_message ); ?></li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
+		</div>
+	<?php endif; ?>
+
 	<?php if ( $fcr_warnings ) : ?>
 		<div class="notice notice-warning">
 			<p><strong><?php esc_html_e( 'La regla se guardó, pero revisá esto:', 'f-country-redirect' ); ?></strong></p>
@@ -271,4 +292,29 @@ endif;
 			</tbody>
 		</table>
 	<?php endif; ?>
+
+	<hr />
+	<h2><?php esc_html_e( 'Herramientas', 'f-country-redirect' ); ?></h2>
+	<div class="fcr-tools">
+		<form method="post" action="">
+			<h3><?php esc_html_e( 'Exportar', 'f-country-redirect' ); ?></h3>
+			<input type="hidden" name="fcr_action" value="export_rules" />
+			<?php wp_nonce_field( 'fcr_export' ); ?>
+			<label><input type="checkbox" name="with_settings" value="1" /> <?php esc_html_e( 'Incluir los ajustes (nunca el token de ipinfo ni la license key de MaxMind)', 'f-country-redirect' ); ?></label>
+			<p><?php submit_button( __( 'Descargar JSON', 'f-country-redirect' ), 'secondary', 'submit', false ); ?></p>
+		</form>
+		<form method="post" action="" enctype="multipart/form-data">
+			<h3><?php esc_html_e( 'Importar', 'f-country-redirect' ); ?></h3>
+			<input type="hidden" name="fcr_action" value="import_rules" />
+			<?php wp_nonce_field( 'fcr_import' ); ?>
+			<p><input type="file" name="fcr_import_file" accept="application/json,.json" required /></p>
+			<p>
+				<label><input type="radio" name="import_mode" value="replace" checked /> <?php esc_html_e( 'Reemplazar las reglas actuales', 'f-country-redirect' ); ?></label><br />
+				<label><input type="radio" name="import_mode" value="append" /> <?php esc_html_e( 'Agregar a las reglas actuales', 'f-country-redirect' ); ?></label><br />
+				<label><input type="checkbox" name="with_settings" value="1" /> <?php esc_html_e( 'Importar también los ajustes del archivo (las credenciales no se tocan)', 'f-country-redirect' ); ?></label>
+			</p>
+			<p class="description"><?php esc_html_e( 'Las páginas se buscan por ID y slug, después por ruta y por slug. Una regla con páginas que no existen en este sitio se importa desactivada; las reglas con errores se omiten. Máximo 1 MB.', 'f-country-redirect' ); ?></p>
+			<p><?php submit_button( __( 'Importar JSON', 'f-country-redirect' ), 'secondary', 'submit', false ); ?></p>
+		</form>
+	</div>
 </div>
