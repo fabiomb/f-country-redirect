@@ -19,7 +19,9 @@ class FCR_Frontend {
 	 */
 	public function register() {
 		add_action( 'template_redirect', array( $this, 'maybe_redirect' ), 1 );
-		add_action( 'wp_enqueue_scripts', array( $this, 'maybe_enqueue_client' ) );
+		// Priority 1: before the theme's styles (8) and scripts (9), so the redirect starts
+		// (and the anti-flicker class is set) before anything heavy loads or paints.
+		add_action( 'wp_head', array( $this, 'maybe_print_client' ), 1 );
 	}
 
 	/**
@@ -124,14 +126,16 @@ class FCR_Frontend {
 	}
 
 	/**
-	 * Enqueue the client-side resolver when in client cache mode.
+	 * Print the client-side resolver inline at the top of <head> in client cache mode.
 	 *
 	 * The HTML may be stored by a page cache, so the script is printed on every
 	 * source page regardless of the visitor; audience checks run in the REST endpoint.
+	 * public/assets/f-country-redirect.js is the single source: it is read and inlined
+	 * (no extra request, runs before the page paints).
 	 *
 	 * @return void
 	 */
-	public function maybe_enqueue_client() {
+	public function maybe_print_client() {
 		if ( 'client' !== FCR_Settings::get( 'cache_mode', 'server' ) ) {
 			return;
 		}
@@ -144,24 +148,51 @@ class FCR_Frontend {
 			return;
 		}
 
-		wp_enqueue_script(
-			'f-country-redirect',
-			FCR_URL . 'public/assets/f-country-redirect.js',
-			array(),
-			FCR_VERSION,
-			true
-		);
+		$source = self::client_script_source();
+		if ( '' === $source ) {
+			return;
+		}
 
-		wp_localize_script(
-			'f-country-redirect',
-			'FCountryRedirect',
-			array(
-				'endpoint'      => esc_url_raw( rest_url( 'f-country-redirect/v1/resolve' ) ),
-				'pageId'        => $page_id,
-				'preserveQuery' => (bool) FCR_Settings::get( 'preserve_query', true ),
-				'dropParams'    => self::routing_query_vars(),
-			)
+		$config = array(
+			'endpoint'      => esc_url_raw( rest_url( 'f-country-redirect/v1/resolve' ) ),
+			'pageId'        => $page_id,
+			'preserveQuery' => (bool) FCR_Settings::get( 'preserve_query', true ),
+			'dropParams'    => self::routing_query_vars(),
+			'antiFlicker'   => (bool) FCR_Settings::get( 'anti_flicker', true ),
+			'timeout'       => self::anti_flicker_timeout(),
 		);
+		// JSON_HEX_TAG keeps "</script>" out of the inline code whatever the values contain.
+		$code = 'var FCountryRedirect = ' . wp_json_encode( $config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ";\n" . $source;
+
+		if ( function_exists( 'wp_print_inline_script_tag' ) ) {
+			wp_print_inline_script_tag( $code, array( 'id' => 'f-country-redirect-js' ) );
+		} else { // WordPress < 5.7.
+			echo "<script id=\"f-country-redirect-js\">\n" . $code . "\n</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
+	}
+
+	/**
+	 * Contents of the client script (read once per request).
+	 *
+	 * @return string
+	 */
+	private static function client_script_source() {
+		static $source = null;
+		if ( null === $source ) {
+			$file = FCR_PATH . 'public/assets/f-country-redirect.js';
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$source = is_readable( $file ) ? trim( (string) file_get_contents( $file ) ) : '';
+		}
+		return $source;
+	}
+
+	/**
+	 * Anti-flicker safety timeout in milliseconds, clamped to 300-5000.
+	 *
+	 * @return int
+	 */
+	public static function anti_flicker_timeout() {
+		return max( 300, min( 5000, (int) FCR_Settings::get( 'anti_flicker_timeout', 1500 ) ) );
 	}
 
 	/**

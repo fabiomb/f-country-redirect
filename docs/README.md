@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.3.0
+- **Versión:** 1.4.0
 - **Licencia:** MIT
 
 ---
@@ -28,7 +28,8 @@ Menú lateral **F Country Redirect**, con tres pestañas:
 | **Archivo MMDB de ipinfo.io** | Archivo MMDB descargable. Por defecto `country_asn.mmdb` (base gratuita vigente, ~24 MB, incluye ASN). `country.mmdb` ya no está disponible para cuentas nuevas; también se admite `ipinfo_lite.mmdb`. Solo se aceptan archivos `.mmdb` (un valor viejo `.csv` se reemplaza por `country_asn.mmdb`). |
 | **MaxMind License Key** | License key gratuita de tu cuenta MaxMind (GeoLite2). Se obtiene en `account.maxmind.com`. |
 | **Edición MaxMind** | Edition ID a descargar. Por defecto `GeoLite2-Country`. |
-| **Modo de caché** | `Servidor` (redirección PHP) o `Cliente` (JS + REST, para plugins de caché). |
+| **Modo de caché** | `Servidor` (redirección PHP) o `Cliente` (JS + REST, para plugins de caché; ver sección 4). Solo el modo Servidor no se puede evitar desactivando JavaScript. |
+| **Anti-parpadeo (modo Cliente)** | Activado por defecto. Oculta la página origen hasta saber si hay que redirigir; se muestra igual si no hay destino, ante cualquier error o tras el tiempo máximo (1500 ms por defecto, entre 300 y 5000). Ver sección 4. |
 | **Caché de IP → País** | Segundos que se cachea el resultado de una IP. Dónde se guarda depende de la fuente (ver “Caché IP → País” en la sección 3). Los errores de la API se cachean como máximo 60 segundos. `0` desactiva la caché persistente. |
 | **Código de redirección** | `302` (temporal) o `301` (permanente). |
 | **Confiar en proxy** | Usa cabeceras `CF-Connecting-IP` / `X-Forwarded-For` / `X-Real-IP` (activá solo detrás de Cloudflare o proxy propio). Las cabeceras solo se aceptan si la conexión viene de un **proxy de confianza**. |
@@ -118,7 +119,7 @@ Visitante abre la página origen
         │
         ├─ Modo Servidor:  PHP resuelve país por IP → redirige (301/302)
         │
-        └─ Modo Cliente:   JS llama al endpoint REST → si hay destino, redirige en el navegador
+        └─ Modo Cliente:   JS inline en el <head> llama al endpoint REST → si hay destino, redirige en el navegador
 ```
 
 - El país se resuelve **siempre en el servidor** (por IP). El modo Cliente solo cambia *dónde* se dispara la redirección, para no romper la caché de página.
@@ -167,8 +168,12 @@ Funciona en ambos modos de caché: en modo Cliente, el script lee el parámetro 
 Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP puede quedar "congelada" en el HTML cacheado. Para evitarlo:
 
 1. En **Ajustes → Modo de caché**, elegí **Cliente (JavaScript + REST)**.
-2. El script se encola en **todas** las páginas que son origen de una regla, sin importar quién genere la caché (visitante, bot o editor), y consulta el endpoint REST, que no se cachea.
-3. Las exclusiones de bots y de usuarios que pueden editar la página se aplican **en el endpoint REST**, por visitante. Esos usuarios se detectan por la cookie de sesión de WordPress aunque la llamada no lleve nonce. El script no se encola en vistas previas ni en el Personalizador.
+2. Un script pequeño se imprime **inline al principio del `<head>`** (`<script id="f-country-redirect-js">`, antes de los estilos y scripts del tema) en **todas** las páginas que son origen de una regla, sin importar quién genere la caché (visitante, bot o editor). Consulta el endpoint REST, que no se cachea (`fetch` con `cache: 'no-store'`), y si hay destino redirige con `location.replace`. No hay archivo `.js` aparte que descargar: el contenido se lee de `public/assets/f-country-redirect.js`.
+3. Las exclusiones de bots y de usuarios que pueden editar la página se aplican **en el endpoint REST**, por visitante. Esos usuarios se detectan por la cookie de sesión de WordPress aunque la llamada no lleve nonce. El script no se imprime en vistas previas ni en el Personalizador.
+4. **Anti-parpadeo** (activado por defecto): el script oculta la página (`html.fcr-pending { visibility: hidden }`) hasta que llega la respuesta, así el visitante que va a ser redirigido no ve la página origen un instante. Si no hay que redirigir, si la consulta falla (red, error del servidor, respuesta inválida, error de JavaScript) o si pasa el **tiempo máximo** (`Mostrarla igual después de`, 1500 ms por defecto, entre 300 y 5000), la página se muestra. Si hay destino, sigue oculta mientras el navegador navega (con el mismo tiempo máximo como resguardo). El estilo lo agrega el propio script: sin JavaScript nunca se oculta nada.
+5. Si usás un plugin de optimización que **difiere o retrasa JavaScript** (WP Rocket “Delay JavaScript execution”, LiteSpeed “JS Delayed”, Autoptimize, etc.), excluí el script `f-country-redirect-js` (o el texto `FCountryRedirect`): si se retrasa hasta la primera interacción, la redirección llega tarde y el anti-parpadeo solo se resuelve por tiempo máximo.
+
+> **Requisito estricto de mercados:** el modo Cliente depende de JavaScript. Un visitante que lo desactive, o un bot, ve la página origen sin redirección. Si ningún visitante debe poder ver el contenido de otro mercado, usá el modo **Servidor**: es el único que no se puede evitar desde el navegador (y combinalo con una caché de página que varíe por país, o excluí las páginas origen de la caché).
 
 ## 5. Fuentes de datos
 
@@ -196,7 +201,7 @@ f-country-redirect/
 │  ├─ class-fcr-redirect-engine.php  Decisión de destino + anti-loop
 │  ├─ class-fcr-mmdb-reader.php      Lector MMDB puro en PHP (acceso aleatorio al archivo en disco)
 │  ├─ class-fcr-local-db.php         Descarga/actualiza y consulta el archivo MMDB
-│  ├─ class-fcr-frontend.php         Redirección server-side y encolado modo cliente
+│  ├─ class-fcr-frontend.php         Redirección server-side y script inline del modo cliente
 │  ├─ class-fcr-rest.php             Endpoint REST /resolve
 │  └─ providers/
 │     ├─ interface-fcr-provider.php
@@ -205,7 +210,7 @@ f-country-redirect/
 │     └─ class-fcr-provider-local.php  Lookup contra el archivo MMDB
 ├─ admin/                            UI de administración
 ├─ languages/                        Traducciones (text domain f-country-redirect)
-└─ public/assets/f-country-redirect.js  Cliente del modo caché
+└─ public/assets/f-country-redirect.js  Cliente del modo caché (se imprime inline en el <head>)
 ```
 
 ## 8. Constantes y filtros

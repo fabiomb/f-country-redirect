@@ -5,6 +5,22 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.4.0] - 2026-10-01
+
+### Rendimiento
+
+- Modo cliente: el script de redirección se imprime **inline al principio del `<head>`** (`wp_head`, prioridad 1, `<script id="f-country-redirect-js">`) en lugar de encolarse como archivo en el footer, así la consulta al endpoint REST arranca antes de cargar los estilos y scripts del tema y sin una descarga extra. `public/assets/f-country-redirect.js` sigue siendo la única fuente: se lee y se imprime precedido de la configuración ([#15](https://github.com/fabiomb/f-country-redirect/issues/15)).
+- La consulta al endpoint usa `fetch` con `cache: 'no-store'` y `credentials: 'same-origin'` ([#15](https://github.com/fabiomb/f-country-redirect/issues/15)).
+
+### Agregado
+
+- Ajuste **Anti-parpadeo (modo Cliente)**, activado por defecto: oculta la página (`html.fcr-pending { visibility: hidden }`) hasta que llega la respuesta; si hay destino sigue oculta mientras navega, y se muestra si no hay destino, ante cualquier error (red, respuesta inválida, error de JavaScript), al volver desde el back/forward cache o tras el tiempo máximo. El estilo lo agrega el script, así sin JavaScript nunca se oculta ([#15](https://github.com/fabiomb/f-country-redirect/issues/15)).
+- Ajuste **Mostrarla igual después de** (`anti_flicker_timeout`): tiempo máximo del anti-parpadeo en milisegundos, 1500 por defecto, limitado a 300-5000 ([#15](https://github.com/fabiomb/f-country-redirect/issues/15)).
+
+### Cambiado
+
+- La pantalla Ajustes y la documentación aclaran que el modo Cliente depende de JavaScript y que, para el requisito estricto de que ningún visitante vea el contenido de otro mercado, el modo Servidor es el único que no se puede evitar. La documentación explica cómo excluir el script de los plugins que retrasan JavaScript ([#15](https://github.com/fabiomb/f-country-redirect/issues/15)).
+
 ## [1.3.0] - 2026-10-01
 
 ### Rendimiento

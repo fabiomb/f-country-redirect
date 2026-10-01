@@ -139,6 +139,8 @@ class FCR_Admin {
 			'maxmind_license_key'   => isset( $_POST['maxmind_license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_license_key'] ) ) : '',
 			'maxmind_edition'       => isset( $_POST['maxmind_edition'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_edition'] ) ) : 'GeoLite2-Country',
 			'cache_mode'            => isset( $_POST['cache_mode'] ) && 'client' === $_POST['cache_mode'] ? 'client' : 'server',
+			'anti_flicker'          => ! empty( $_POST['anti_flicker'] ),
+			'anti_flicker_timeout'  => isset( $_POST['anti_flicker_timeout'] ) ? max( 300, min( 5000, absint( $_POST['anti_flicker_timeout'] ) ) ) : 1500,
 			'cache_ttl'             => isset( $_POST['cache_ttl'] ) ? max( 0, absint( $_POST['cache_ttl'] ) ) : 3600,
 			'trust_proxy'           => ! empty( $_POST['trust_proxy'] ),
 			'trusted_proxies'       => $proxies,

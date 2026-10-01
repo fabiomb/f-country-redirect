@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -35,7 +35,7 @@ Caracteristicas:
 
 = Funciona con plugins de cache? =
 
-Si. Activa el modo de cache "Cliente (JavaScript + REST)" en Ajustes. La decision de pais se resuelve por IP en el servidor a traves de un endpoint REST no cacheable.
+Si. Activa el modo de cache "Cliente (JavaScript + REST)" en Ajustes. La decision de pais se resuelve por IP en el servidor a traves de un endpoint REST no cacheable; un script inline en el head redirige y, opcionalmente, oculta la pagina hasta tener la respuesta (anti-parpadeo). El modo Cliente depende de JavaScript: si ningun visitante debe poder ver el contenido de otro mercado, usa el modo Servidor.
 
 = Soporta IPv6? =
 
@@ -43,8 +43,8 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.3.0 =
-* Rendimiento: con base local no se escriben transients (solo object cache persistente si existe); la API usa object cache o transients. Cache estatica por request.
-* Nueva generacion de cache (fcr_cache_gen) que invalida las entradas al cambiar la fuente o actualizar/borrar la base.
+= 1.4.0 =
+* Modo cliente: script inline al principio del head (sin archivo en el footer) y fetch con cache no-store.
+* Nuevo anti-parpadeo (activado por defecto, tiempo maximo configurable 300-5000 ms): oculta la pagina hasta saber si hay que redirigir y la muestra ante cualquier error.
 
 Historial completo en CHANGELOG.md.

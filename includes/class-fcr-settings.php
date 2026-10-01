@@ -28,6 +28,8 @@ class FCR_Settings {
 			'maxmind_license_key'   => '',
 			'maxmind_edition'       => 'GeoLite2-Country', // MaxMind edition id.
 			'cache_mode'            => 'server',      // server | client.
+			'anti_flicker'          => true,          // Client mode: hide the page until the redirect answer arrives.
+			'anti_flicker_timeout'  => 1500,          // Client mode: anti-flicker safety timeout (ms, 300-5000).
 			'cache_ttl'             => 3600,          // Seconds to cache an IP->country result.
 			'trust_proxy'           => false,         // Trust proxy headers (Cloudflare / X-Forwarded-For).
 			'trusted_proxies'       => '',            // Extra proxy IPs/CIDRs, one per line or comma-separated.

@@ -80,6 +80,20 @@ $cr = FCR_Settings::all();
 						<option value="client" <?php selected( $cr['cache_mode'], 'client' ); ?>><?php esc_html_e( 'Cliente (JavaScript + REST) — compatible con plugins de caché', 'f-country-redirect' ); ?></option>
 					</select>
 					<p class="description"><?php esc_html_e( 'Si usás un plugin de caché de páginas, elegí el modo Cliente para decidir la redirección desde el navegador.', 'f-country-redirect' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Importante: el modo Cliente depende de JavaScript. Un visitante que lo desactive (o un bot) ve la página origen sin redirección. Si ningún visitante debe poder ver el contenido de otro mercado, usá el modo Servidor, que es el único que no se puede evitar.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Anti-parpadeo (modo Cliente)', 'f-country-redirect' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="anti_flicker" value="1" <?php checked( $cr['anti_flicker'] ); ?> /> <?php esc_html_e( 'Ocultar la página origen hasta saber si hay que redirigir', 'f-country-redirect' ); ?></label>
+					<p>
+						<label for="fcr_af_timeout"><?php esc_html_e( 'Mostrarla igual después de', 'f-country-redirect' ); ?></label>
+						<input type="number" min="300" max="5000" step="100" id="fcr_af_timeout" name="anti_flicker_timeout" value="<?php echo esc_attr( FCR_Frontend::anti_flicker_timeout() ); ?>" class="small-text" />
+						<?php esc_html_e( 'ms', 'f-country-redirect' ); ?>
+					</p>
+					<p class="description"><?php esc_html_e( 'Evita que el visitante vea un instante la página origen antes de la redirección. Si no hay que redirigir, si falla la consulta o si pasa el tiempo máximo (300 a 5000 ms), la página se muestra igual. Sin JavaScript nunca se oculta.', 'f-country-redirect' ); ?></p>
 				</td>
 			</tr>
 
