@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.1.12
+- **Versión:** 1.2.0
 - **Licencia:** MIT
 
 ---
@@ -53,7 +53,9 @@ Mientras se descarga, la pantalla muestra una barra animada (la descarga no info
 
 **Actualizar la base:** usá el botón **Actualizar base ahora** cuando quieras refrescar los datos (ipinfo y GeoLite2 se actualizan seguido). Vuelve a descargar y reemplaza el archivo anterior de forma atómica.
 
-> **Rendimiento:** la base por defecto de ipinfo (`country_asn.mmdb`) pesa **~24 MB** porque incluye ASN; `GeoLite2-Country.mmdb` de MaxMind es solo de país (~5-10 MB). Hoy el lector carga el archivo completo en memoria en cada request que necesita consultarlo (cuando la IP no está en la caché IP → País); con archivos grandes eso consume memoria y tiempo. Se está mejorando en el issue #13.
+> **Rendimiento:** la base por defecto de ipinfo (`country_asn.mmdb`) pesa **~24 MB** porque incluye ASN; `GeoLite2-Country.mmdb` de MaxMind es solo de país (~5-10 MB). El tamaño no afecta a las visitas: el lector abre el archivo y lee **bajo demanda** (`fseek`/`fread`) solo los nodos del árbol y los datos de la IP consultada, con una pequeña caché de bloques de 4 KB (máximo 128 KB). Los metadatos se buscan solo en los últimos 128 KB del archivo. Abrir la base y resolver una IP cuesta del orden de 1 ms y menos de 1 MB de memoria (antes: el archivo entero en memoria, ~24 MB y ~10-16 ms por request).
+
+> **Validación al descargar:** además de comprobar que el archivo sea un MMDB válido, se verifica que resuelva el país de `8.8.8.8`. Si no lo hace (archivo dañado o una base sin país, por ejemplo solo ASN), la descarga se rechaza y se conserva la base anterior. En Windows, si otra request tiene la base abierta justo al reemplazarla, el reemplazo se reintenta durante unos 2 segundos.
 
 > **SSL:** la descarga verifica siempre el certificado del servidor. Si falla (típico en XAMPP o servidores sin CA bundle actualizado), el plugin muestra el error con la sugerencia de actualizar el CA bundle o configurar `curl.cainfo` / `openssl.cafile` en `php.ini`. Solo reintenta **sin verificar SSL** cuando el entorno es `local` (`wp_get_environment_type()`) o si definís `define( 'FCR_ALLOW_INSECURE_DOWNLOAD', true );` en `wp-config.php`, bajo tu responsabilidad; en ese caso el mensaje de éxito avisa “(descargada sin verificar SSL)”.
 
@@ -162,7 +164,7 @@ Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP pu
 - **ipinfo.io:** https://ipinfo.io/ (API con token, y MMDB descargable `country_asn.mmdb` por defecto, o `ipinfo_lite.mmdb`).
 - **MaxMind GeoLite2:** https://www.maxmind.com/ (MMDB `GeoLite2-Country`, gratuito con cuenta y license key).
 
-> Las bases locales se leen **directamente del archivo MMDB en disco** mediante un lector MMDB puro en PHP (`FCR_Mmdb_Reader`). **No se importan a MySQL**, por lo que no inflan la base de datos de WordPress. Cubren IPv4 e IPv6.
+> Las bases locales se leen **directamente del archivo MMDB en disco** mediante un lector MMDB puro en PHP (`FCR_Mmdb_Reader`) con acceso aleatorio: no carga el archivo en memoria. **No se importan a MySQL**, por lo que no inflan la base de datos de WordPress. Cubren IPv4 e IPv6 (en una base solo IPv4, las consultas IPv6 no devuelven país).
 
 ## 6. Desinstalación
 
@@ -181,7 +183,7 @@ f-country-redirect/
 │  ├─ class-fcr-countries.php        Lista ISO 3166-1 (nombres en español) y validación de códigos
 │  ├─ class-fcr-geolocation.php      Detección de IP, factory de provider, caché
 │  ├─ class-fcr-redirect-engine.php  Decisión de destino + anti-loop
-│  ├─ class-fcr-mmdb-reader.php      Lector MMDB puro en PHP (lee el archivo en disco)
+│  ├─ class-fcr-mmdb-reader.php      Lector MMDB puro en PHP (acceso aleatorio al archivo en disco)
 │  ├─ class-fcr-local-db.php         Descarga/actualiza y consulta el archivo MMDB
 │  ├─ class-fcr-frontend.php         Redirección server-side y encolado modo cliente
 │  ├─ class-fcr-rest.php             Endpoint REST /resolve

@@ -21,6 +21,9 @@ class FCR_Local_Db {
 	/** Option holding the random database filename. */
 	const FILENAME_OPTION = 'fcr_db_filename';
 
+	/** Well-known IP that every country database must resolve (validation). */
+	const SANITY_IP = '8.8.8.8';
+
 	/** @var FCR_Mmdb_Reader|null Cached reader for the current request. */
 	private static $reader = null;
 
@@ -174,6 +177,19 @@ class FCR_Local_Db {
 			return null;
 		}
 		return self::$reader;
+	}
+
+	/**
+	 * Close the cached reader (releasing its file handle) and clear the failure flag.
+	 *
+	 * @return void
+	 */
+	private static function reset_reader() {
+		if ( null !== self::$reader ) {
+			self::$reader->close();
+		}
+		self::$reader = null;
+		self::$failed = false;
 	}
 
 	/**
@@ -361,10 +377,18 @@ class FCR_Local_Db {
 			return $valid;
 		}
 
-		// Atomically replace the previous file.
-		self::$reader = null;
-		self::$failed = false;
-		if ( ! @rename( $staged, self::db_path() ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		// Atomically replace the previous file. Readers keep the file open while a
+		// request runs: close ours, and on Windows (which cannot replace an open file)
+		// retry briefly while other requests finish.
+		self::reset_reader();
+		$installed = false;
+		for ( $attempt = 0; $attempt < 10 && ! $installed; $attempt++ ) {
+			if ( $attempt > 0 ) {
+				usleep( 200000 );
+			}
+			$installed = @rename( $staged, self::db_path() ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		if ( ! $installed ) {
 			self::safe_unlink( $staged );
 			return new WP_Error( 'fcr_install', __( 'No se pudo instalar la base descargada.', 'f-country-redirect' ) );
 		}
@@ -560,11 +584,24 @@ class FCR_Local_Db {
 	private static function validate_mmdb( $path ) {
 		try {
 			require_once FCR_PATH . 'includes/class-fcr-mmdb-reader.php';
-			new FCR_Mmdb_Reader( $path );
+			$reader = new FCR_Mmdb_Reader( $path );
 		} catch ( Exception $e ) {
 			$snippet = self::file_head_text( $path );
 			/* translators: 1: reader error, 2: server message snippet. */
 			return new WP_Error( 'fcr_invalid', trim( sprintf( __( 'El archivo descargado no es un MMDB válido (%1$s). %2$s', 'f-country-redirect' ), $e->getMessage(), $snippet ) ) );
+		}
+
+		// Sanity lookup: a file that parses but cannot place a well-known IP (corrupt
+		// data, or an ASN-only database) would silently never redirect anyone.
+		$country = self::extract_country( $reader->lookup( self::SANITY_IP ) );
+		$reader->close(); // Release the handle before the file is renamed (Windows).
+		unset( $reader );
+		if ( null === $country ) {
+			return new WP_Error(
+				'fcr_invalid',
+				/* translators: %s: IP address used for the check. */
+				sprintf( __( 'El archivo descargado se puede leer, pero no devuelve un país para %s: no es una base de países válida o está dañada.', 'f-country-redirect' ), self::SANITY_IP )
+			);
 		}
 		return true;
 	}
@@ -623,8 +660,7 @@ class FCR_Local_Db {
 	 * @return void
 	 */
 	public static function delete() {
-		self::$reader = null;
-		self::$failed = false;
+		self::reset_reader();
 		self::safe_unlink( self::db_path() );
 		delete_option( 'fcr_db_source' );
 		delete_option( 'fcr_last_import' );

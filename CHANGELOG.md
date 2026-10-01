@@ -5,6 +5,22 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.2.0] - 2026-10-01
+
+### Rendimiento
+
+- El lector MMDB (`FCR_Mmdb_Reader`) ya no carga el archivo completo en memoria: mantiene el archivo abierto y lee bajo demanda (`fseek`/`fread`) los nodos del árbol y los datos de cada consulta, con una caché de bloques de 4 KB (máximo 128 KB). Con la base `country_asn.mmdb` (24 MB), abrir y resolver una IP pasa de ~9 ms y +24 MB de memoria a ~1 ms y +0,3 MB; el lookup en sí sigue en ~0,05 ms ([#13](https://github.com/fabiomb/f-country-redirect/issues/13)).
+- Los metadatos se buscan solo en los últimos 128 KB del archivo, así las pantallas Ajustes y Base de datos ya no leen la base entera para mostrar tipo y fecha ([#13](https://github.com/fabiomb/f-country-redirect/issues/13)).
+- El nodo de inicio de IPv4 dentro de un árbol IPv6 se calcula una sola vez por lector ([#13](https://github.com/fabiomb/f-country-redirect/issues/13)).
+
+### Corregido
+
+- Robustez ante archivos dañados: lecturas fuera del archivo, punteros en bucle o anidación excesiva, mapas o cadenas con tamaños imposibles y claves que no son texto devuelven “sin país” en lugar de colgarse o dar un error fatal ([#13](https://github.com/fabiomb/f-country-redirect/issues/13)).
+- Una consulta IPv6 sobre una base solo IPv4 devuelve “sin país” en lugar de recorrer el árbol con bits de más ([#13](https://github.com/fabiomb/f-country-redirect/issues/13)).
+- Los enteros `uint64`/`uint128` se devuelven como texto decimal, sin desbordar el entero de PHP ([#13](https://github.com/fabiomb/f-country-redirect/issues/13)).
+- La validación de la base descargada también hace una consulta de prueba (`8.8.8.8` debe devolver un país): un archivo que se puede leer pero no tiene países (dañado o solo ASN) se rechaza y se conserva la base anterior ([#13](https://github.com/fabiomb/f-country-redirect/issues/13)).
+- Al reemplazar o borrar la base se cierra antes el archivo abierto y, en Windows, el reemplazo se reintenta unos 2 segundos si otra request todavía lo tiene abierto ([#13](https://github.com/fabiomb/f-country-redirect/issues/13)).
+
 ## [1.1.12] - 2026-10-01
 
 ### Cambiado
