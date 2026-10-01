@@ -56,7 +56,43 @@
 	height: 100%;
 	width: 0;
 	background: #2271b1;
-	transition: width 0.3s ease;
+}
+
+/* Indeterminate: the download reports no real progress. */
+.fcr-progress.is-working .fcr-progress-bar span {
+	width: 30%;
+	animation: fcr-indeterminate 1.2s ease-in-out infinite;
+}
+
+.fcr-progress.is-done .fcr-progress-bar span {
+	width: 100%;
+	background: #00a32a;
+}
+
+.fcr-progress.is-error .fcr-progress-bar span {
+	width: 100%;
+	background: #d63638;
+}
+
+.fcr-progress.is-error .fcr-progress-text {
+	color: #d63638;
+}
+
+@keyframes fcr-indeterminate {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(340%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fcr-progress.is-working .fcr-progress-bar span {
+		width: 100%;
+		opacity: 0.6;
+		animation: none;
+	}
 }
 
 .fcr-progress-text {

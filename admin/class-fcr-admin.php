@@ -12,6 +12,9 @@ defined( 'ABSPATH' ) || exit;
  */
 class FCR_Admin {
 
+	/** Transient that marks a local database download in progress. */
+	const UPDATE_LOCK = 'fcr_db_updating';
+
 	/**
 	 * Register hooks.
 	 *
@@ -283,7 +286,21 @@ class FCR_Admin {
 	 */
 	public function ajax_update() {
 		$this->verify_ajax();
-		$result = FCR_Local_Db::update();
+		$this->refuse_while_updating();
+
+		// Lock so a double click or a second tab does not run a parallel download.
+		set_transient( self::UPDATE_LOCK, time(), 10 * MINUTE_IN_SECONDS );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 0 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		wp_raise_memory_limit( 'admin' );
+
+		try {
+			$result = FCR_Local_Db::update();
+		} finally {
+			delete_transient( self::UPDATE_LOCK );
+		}
+
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
 		}
@@ -306,8 +323,20 @@ class FCR_Admin {
 	 */
 	public function ajax_clear() {
 		$this->verify_ajax();
+		$this->refuse_while_updating();
 		FCR_Local_Db::delete();
 		wp_send_json_success( array( 'message' => __( 'Base local eliminada.', 'f-country-redirect' ) ) );
+	}
+
+	/**
+	 * Stop with an error while a database download holds the lock.
+	 *
+	 * @return void
+	 */
+	private function refuse_while_updating() {
+		if ( false !== get_transient( self::UPDATE_LOCK ) ) {
+			wp_send_json_error( array( 'message' => __( 'Ya hay una actualización en curso. Esperá a que termine.', 'f-country-redirect' ) ), 409 );
+		}
 	}
 
 	/**

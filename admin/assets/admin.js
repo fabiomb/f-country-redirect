@@ -54,19 +54,30 @@
 		}
 
 		var box = document.getElementById( 'fcr-db-progress' );
-		var bar = box ? box.querySelector( '.fcr-progress-bar span' ) : null;
 		var text = box ? box.querySelector( '.fcr-progress-text' ) : null;
 
-		function setProgress( pct, message ) {
+		/**
+		 * Show the status box. The download gives no real progress, so the bar is
+		 * indeterminate while working and solid when done.
+		 *
+		 * @param {string} state   'working' | 'done' | 'error'.
+		 * @param {string} message Text announced through aria-live.
+		 */
+		function setStatus( state, message ) {
 			if ( box ) {
 				box.style.display = 'block';
-			}
-			if ( bar ) {
-				bar.style.width = Math.max( 0, Math.min( 100, pct ) ) + '%';
+				box.classList.toggle( 'is-working', 'working' === state );
+				box.classList.toggle( 'is-done', 'done' === state );
+				box.classList.toggle( 'is-error', 'error' === state );
+				box.setAttribute( 'aria-busy', 'working' === state ? 'true' : 'false' );
 			}
 			if ( text ) {
 				text.textContent = message;
 			}
+		}
+
+		function errorMessage( res ) {
+			return res && res.data && res.data.message ? res.data.message : FCRAdmin.i18n.error;
 		}
 
 		function post( action ) {
@@ -85,20 +96,20 @@
 		if ( startBtn ) {
 			startBtn.addEventListener( 'click', function () {
 				startBtn.disabled = true;
-				setProgress( 50, FCRAdmin.i18n.working );
+				setStatus( 'working', FCRAdmin.i18n.working );
 				post( 'fcr_db_update' ).then( function ( res ) {
-					if ( ! res.success ) {
-						setProgress( 0, res.data && res.data.message ? res.data.message : FCRAdmin.i18n.error );
+					if ( ! res || ! res.success ) {
+						setStatus( 'error', errorMessage( res ) );
 						startBtn.disabled = false;
 						return;
 					}
-					setProgress( 100, res.data && res.data.message ? res.data.message : FCRAdmin.i18n.done );
+					setStatus( 'done', res.data && res.data.message ? res.data.message : FCRAdmin.i18n.done );
 					// Leave time to read the SSL warning before reloading.
 					window.setTimeout( function () {
 						window.location.reload();
 					}, res.data && res.data.insecure ? 5000 : 900 );
 				} ).catch( function () {
-					setProgress( 0, FCRAdmin.i18n.error );
+					setStatus( 'error', FCRAdmin.i18n.error );
 					startBtn.disabled = false;
 				} );
 			} );
@@ -110,8 +121,16 @@
 					return;
 				}
 				clearBtn.disabled = true;
-				post( 'fcr_db_clear' ).then( function () {
+				post( 'fcr_db_clear' ).then( function ( res ) {
+					if ( ! res || ! res.success ) {
+						setStatus( 'error', errorMessage( res ) );
+						clearBtn.disabled = false;
+						return;
+					}
 					window.location.reload();
+				} ).catch( function () {
+					setStatus( 'error', FCRAdmin.i18n.error );
+					clearBtn.disabled = false;
 				} );
 			} );
 		}

@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.1.10
+- **Versión:** 1.1.11
 - **Licencia:** MIT
 
 ---
@@ -48,6 +48,8 @@ Aplica cuando la **Fuente de datos** es `ipinfo.io (base local MMDB)` o `MaxMind
 2. En **Base de datos**, hacé clic en **Descargar base**.
 3. El plugin descarga el archivo (`.mmdb` de ipinfo o `.tar.gz` de MaxMind), lo prepara y lo **guarda en disco** (`wp-content/uploads/f-country-redirect/db-<aleatorio>.mmdb`, ver “Protección del archivo” más abajo). **No se importa nada a MySQL**: las consultas se hacen leyendo el archivo directamente.
 4. Podés ver la fuente activa, el tamaño y la fecha de compilación de la base, o **Borrar base local**.
+
+Mientras se descarga, la pantalla muestra una barra animada (la descarga no informa porcentaje) y el resultado al terminar. Solo puede haber **una descarga a la vez**: si se inicia otra (doble clic u otra pestaña), o se intenta borrar la base durante la descarga, se rechaza con el mensaje “Ya hay una actualización en curso”. El bloqueo se libera al terminar, con éxito o con error (y expira solo a los 10 minutos si el proceso se corta).
 
 **Actualizar la base:** usá el botón **Actualizar base ahora** cuando quieras refrescar los datos (ipinfo y GeoLite2 se actualizan seguido). Vuelve a descargar y reemplaza el archivo anterior de forma atómica.
 

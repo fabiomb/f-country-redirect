@@ -83,9 +83,9 @@ $fcr_can_download = ( $fcr_source && '' !== trim( (string) $fcr_token ) );
 		<button type="button" class="button" id="fcr-db-clear" <?php disabled( ! $fcr_info['present'] ); ?>><?php esc_html_e( 'Borrar base local', 'f-country-redirect' ); ?></button>
 	</p>
 
-	<div id="fcr-db-progress" class="fcr-progress" style="display:none;">
-		<div class="fcr-progress-bar"><span></span></div>
-		<p class="fcr-progress-text" aria-live="polite"></p>
+	<div id="fcr-db-progress" class="fcr-progress" style="display:none;" aria-busy="false">
+		<div class="fcr-progress-bar" role="progressbar" aria-label="<?php esc_attr_e( 'Estado de la descarga', 'f-country-redirect' ); ?>"><span></span></div>
+		<p class="fcr-progress-text" role="status" aria-live="polite"></p>
 	</div>
 
 	<hr />

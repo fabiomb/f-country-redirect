@@ -5,6 +5,18 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.11] - 2026-10-01
+
+### Corregido
+
+- Pantalla Base de datos: el botón “Borrar base local” ahora muestra el error (respuesta fallida o problema de red) y se vuelve a habilitar, en lugar de recargar la página sin avisar ([#11](https://github.com/fabiomb/f-country-redirect/issues/11)).
+- La descarga de la base usa un bloqueo (`fcr_db_updating`, 10 minutos) para que no corran dos descargas a la vez ni se borre la base durante una descarga; el bloqueo se libera siempre al terminar, con éxito o con error ([#11](https://github.com/fabiomb/f-country-redirect/issues/11)).
+- La descarga intenta quitar el límite de tiempo de PHP y sube el límite de memoria al de administración (`wp_raise_memory_limit( 'admin' )`) ([#11](https://github.com/fabiomb/f-country-redirect/issues/11)).
+
+### Cambiado
+
+- La barra de progreso falsa (fija en 50 %) se reemplazó por una barra indeterminada animada con el estado en texto (`aria-live`), que respeta `prefers-reduced-motion` ([#11](https://github.com/fabiomb/f-country-redirect/issues/11)).
+
 ## [1.1.10] - 2026-10-01
 
 ### Corregido
