@@ -131,10 +131,14 @@ $cr = FCR_Settings::all();
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Código de redirección', 'f-country-redirect' ); ?></th>
 				<td>
-					<select name="redirect_status">
-						<option value="302" <?php selected( (int) $cr['redirect_status'], 302 ); ?>>302 (<?php esc_html_e( 'temporal', 'f-country-redirect' ); ?>)</option>
-						<option value="301" <?php selected( (int) $cr['redirect_status'], 301 ); ?>>301 (<?php esc_html_e( 'permanente', 'f-country-redirect' ); ?>)</option>
+					<?php $fcr_status = FCR_Frontend::redirect_status(); ?>
+					<select name="redirect_status" id="fcr_redirect_status">
+						<option value="302" <?php selected( $fcr_status, 302 ); ?>>302 (<?php esc_html_e( 'temporal, recomendado', 'f-country-redirect' ); ?>)</option>
+						<option value="307" <?php selected( $fcr_status, 307 ); ?>>307 (<?php esc_html_e( 'temporal, conserva el método HTTP', 'f-country-redirect' ); ?>)</option>
+						<option value="301" <?php selected( $fcr_status, 301 ); ?>>301 (<?php esc_html_e( 'permanente — avanzado, no recomendado', 'f-country-redirect' ); ?>)</option>
 					</select>
+					<p class="description"><?php esc_html_e( 'Una redirección que depende del país del visitante no es permanente: usá 302 (o 307). Las redirecciones se envían sin caché y con la cabecera X-Redirect-By: F Country Redirect.', 'f-country-redirect' ); ?></p>
+					<p class="description fcr-warning"><strong><?php esc_html_e( 'Sobre el 301:', 'f-country-redirect' ); ?></strong> <?php esc_html_e( 'los navegadores y CDNs pueden cachear un 301 y aplicarlo a visitantes de otros países, y los buscadores entienden que la página origen dejó de existir. Usalo solo si sabés que ningún caché intermedio lo guarda.', 'f-country-redirect' ); ?></p>
 				</td>
 			</tr>
 

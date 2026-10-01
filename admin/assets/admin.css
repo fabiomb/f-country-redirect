@@ -200,3 +200,7 @@
 	list-style: disc;
 	margin-left: 18px;
 }
+
+.fcr-wrap .fcr-warning {
+	color: #8a2424;
+}

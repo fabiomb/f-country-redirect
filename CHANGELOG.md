@@ -5,6 +5,18 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.7.0] - 2026-10-01
+
+### Agregado
+
+- Código de redirección `307` (temporal, conserva el método HTTP), además de `302` (por defecto) ([#25](https://github.com/fabiomb/f-country-redirect/issues/25)).
+- Las redirecciones del modo Servidor envían `X-Redirect-By: F Country Redirect` (parámetro `x_redirect_by` de `wp_redirect()`), para identificarlas en logs y herramientas de depuración ([#25](https://github.com/fabiomb/f-country-redirect/issues/25)).
+
+### Cambiado
+
+- `301` queda como opción **avanzada, no recomendada**, con una advertencia visible en Ajustes: los navegadores y CDNs pueden cachear un 301 y aplicarlo a visitantes de otros países, y los buscadores entienden que la página origen dejó de existir. Las instalaciones que ya lo usaban lo conservan, pero ven un aviso en las pantallas del plugin que recomienda 302 ([#25](https://github.com/fabiomb/f-country-redirect/issues/25)).
+- Un valor guardado que no sea 301, 302 o 307 se trata como 302 ([#25](https://github.com/fabiomb/f-country-redirect/issues/25)).
+
 ## [1.6.1] - 2026-10-01
 
 ### Corregido

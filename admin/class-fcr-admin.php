@@ -182,7 +182,7 @@ class FCR_Admin {
 			'trust_cloudflare'       => ! empty( $_POST['trust_cloudflare'] ),
 			'skip_logged_in'         => ! empty( $_POST['skip_logged_in'] ),
 			'skip_bots'              => ! empty( $_POST['skip_bots'] ),
-			'redirect_status'        => isset( $_POST['redirect_status'] ) && '301' === (string) $_POST['redirect_status'] ? 301 : 302,
+			'redirect_status'        => isset( $_POST['redirect_status'] ) && in_array( absint( $_POST['redirect_status'] ), array( 301, 302, 307 ), true ) ? absint( $_POST['redirect_status'] ) : 302,
 			'preserve_query'         => ! empty( $_POST['preserve_query'] ),
 			'test_mode'              => ! empty( $_POST['test_mode'] ),
 		);
@@ -551,6 +551,19 @@ class FCR_Admin {
 		if ( '' !== $text ) {
 			echo '<div class="notice notice-error"><p>' . esc_html( $text ) . '</p></div>';
 		}
+		if ( 301 === FCR_Frontend::redirect_status() ) {
+			echo '<div class="notice notice-warning"><p>' . esc_html( self::permanent_redirect_warning() ) . ' '
+				. '<a href="' . esc_url( admin_url( 'admin.php?page=fcr-settings' ) ) . '">' . esc_html__( 'Recomendamos usar 302 en Ajustes.', 'f-country-redirect' ) . '</a></p></div>';
+		}
+	}
+
+	/**
+	 * Why a 301 is a bad fit for redirects that depend on the visitor's country.
+	 *
+	 * @return string
+	 */
+	public static function permanent_redirect_warning() {
+		return __( 'La redirección por país usa 301 (permanente): los navegadores y CDNs pueden cachear un 301 y aplicarlo a visitantes de otros países, y los buscadores entienden que la página origen dejó de existir.', 'f-country-redirect' );
 	}
 
 	/**

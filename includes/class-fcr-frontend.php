@@ -118,11 +118,21 @@ class FCR_Frontend {
 				$query  = wp_unslash( $_SERVER['QUERY_STRING'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 				$target = FCR_Redirect_Engine::with_query( $target, $query, self::routing_query_vars() );
 			}
-			$status = 301 === (int) FCR_Settings::get( 'redirect_status', 302 ) ? 301 : 302;
+			// The answer depends on the visitor: never cacheable (nocache_headers() before redirecting).
 			nocache_headers();
-			wp_redirect( $target, $status ); // phpcs:ignore WordPress.Security.SafeRedirect
+			wp_redirect( $target, self::redirect_status(), 'F Country Redirect' ); // phpcs:ignore WordPress.Security.SafeRedirect
 			exit;
 		}
+	}
+
+	/**
+	 * Configured redirect status: 302 (default), 307 or 301 (advanced, discouraged).
+	 *
+	 * @return int
+	 */
+	public static function redirect_status() {
+		$status = (int) FCR_Settings::get( 'redirect_status', 302 );
+		return in_array( $status, array( 301, 302, 307 ), true ) ? $status : 302;
 	}
 
 	/**

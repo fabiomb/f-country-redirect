@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.6.1
+- **Versión:** 1.7.0
 - **Licencia:** MIT
 
 ---
@@ -33,7 +33,7 @@ Menú lateral **F Country Redirect**, con tres pestañas:
 | **Modo de caché** | `Servidor` (redirección PHP) o `Cliente` (JS + REST, para plugins de caché; ver sección 4). Solo el modo Servidor no se puede evitar desactivando JavaScript. |
 | **Anti-parpadeo (modo Cliente)** | Activado por defecto. Oculta la página origen hasta saber si hay que redirigir; se muestra igual si no hay destino, ante cualquier error o tras el tiempo máximo (1500 ms por defecto, entre 300 y 5000). Ver sección 4. |
 | **Caché de IP → País** | Segundos que se cachea el resultado de una IP. Dónde se guarda depende de la fuente (ver “Caché IP → País” en la sección 3). Los errores de la API se cachean como máximo 60 segundos. `0` desactiva la caché persistente. |
-| **Código de redirección** | `302` (temporal) o `301` (permanente). |
+| **Código de redirección** | `302` (temporal, por defecto y recomendado), `307` (temporal, conserva el método HTTP) o `301` (permanente, **avanzado**). Una redirección que depende del país del visitante no es permanente: los navegadores y CDNs pueden cachear un `301` y aplicarlo a visitantes de otros países, y los buscadores entienden que la página origen dejó de existir. Las instalaciones que ya usaban `301` lo conservan, pero ven un aviso en las pantallas del plugin. Toda redirección del modo Servidor se envía con los encabezados no-cache de WordPress y `X-Redirect-By: F Country Redirect`. |
 | **Confiar en proxy** | Usa cabeceras `CF-Connecting-IP` / `X-Forwarded-For` / `X-Real-IP` (activá solo detrás de Cloudflare o proxy propio). Las cabeceras solo se aceptan si la conexión viene de un **proxy de confianza**. |
 | **Proxies de confianza** | Qué se considera proxy de confianza: rangos de **Cloudflare** (activado por defecto, filtrable con `fcr_cloudflare_ranges`), redes **privadas/locales** (10/8, 172.16/12, 192.168/16, 127/8, ::1, fc00::/7, fe80::/10; activado por defecto) y una lista propia de IPs o rangos CIDR (IPv4/IPv6, uno por línea o separados por coma). |
 | **No redirigir a usuarios que pueden editar la página** | Los usuarios que pueden editar la página origen (editores, administradores, su autor) la navegan sin ser redirigidos. Las vistas previas y el Personalizador nunca redirigen. Filtro `fcr_skip_visitor` (`bool $skip`, `int $page_id`) para ajustar la exclusión. |
