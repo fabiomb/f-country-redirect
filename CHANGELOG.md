@@ -5,6 +5,16 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.6] - 2026-10-01
+
+### Corregido
+
+- La redirección ya no pierde los parámetros de la URL del visitante (`utm_*`, `gclid`, etc.). En modo servidor se agregan al destino a partir del query string crudo (se preserva la codificación original y las claves tipo `a[]` se comparan por su clave base); en modo cliente el script los combina con `URLSearchParams` y conserva el `#hash`. Se omiten `fcr_country`, las variables de ruteo de WordPress (por ejemplo `page_id` con permalinks planos) y las claves que el destino ya tiene ([#6](https://github.com/fabiomb/f-country-redirect/issues/6)).
+
+### Agregado
+
+- Ajuste “Conservar parámetros de la URL (utm_*, gclid…) al redirigir”, activado por defecto, y helper `FCR_Redirect_Engine::with_query()` ([#6](https://github.com/fabiomb/f-country-redirect/issues/6)).
+
 ## [1.1.5] - 2026-10-01
 
 ### Seguridad

@@ -143,6 +143,7 @@ class FCR_Admin {
 			'skip_logged_in'        => ! empty( $_POST['skip_logged_in'] ),
 			'skip_bots'             => ! empty( $_POST['skip_bots'] ),
 			'redirect_status'       => isset( $_POST['redirect_status'] ) && '301' === (string) $_POST['redirect_status'] ? 301 : 302,
+			'preserve_query'        => ! empty( $_POST['preserve_query'] ),
 			'test_mode'             => ! empty( $_POST['test_mode'] ),
 		);
 

@@ -95,6 +95,66 @@ class FCR_Redirect_Engine {
 	}
 
 	/**
+	 * Append the current request's query args (utm_*, gclid…) to a target URL.
+	 *
+	 * Works on the raw query string so the original encoding is preserved. Skips
+	 * fcr_country, any excluded key and any key the target already has (the target
+	 * wins); array-style keys (a[]=1) are compared by their base key.
+	 *
+	 * @param string   $target       Absolute target URL.
+	 * @param string   $query_string Raw query string of the current request.
+	 * @param string[] $exclude      Extra keys to drop (e.g. WordPress routing vars).
+	 * @return string
+	 */
+	public static function with_query( $target, $query_string, array $exclude = array() ) {
+		$fragment = '';
+		$hash     = strpos( $target, '#' );
+		if ( false !== $hash ) {
+			$fragment = substr( $target, $hash );
+			$target   = substr( $target, 0, $hash );
+		}
+
+		$skip = array_fill_keys( array_merge( array( 'fcr_country' ), $exclude ), true );
+		foreach ( explode( '&', (string) wp_parse_url( $target, PHP_URL_QUERY ) ) as $pair ) {
+			if ( '' !== $pair ) {
+				$skip[ self::query_key( $pair ) ] = true;
+			}
+		}
+
+		$extra = array();
+		foreach ( explode( '&', ltrim( (string) $query_string, '?' ) ) as $pair ) {
+			$key = self::query_key( $pair );
+			if ( '' !== $key && ! isset( $skip[ $key ] ) ) {
+				$extra[] = $pair;
+			}
+		}
+
+		if ( $extra ) {
+			if ( false === strpos( $target, '?' ) ) {
+				$target .= '?';
+			} elseif ( '?' !== substr( $target, -1 ) && '&' !== substr( $target, -1 ) ) {
+				$target .= '&';
+			}
+			$target .= implode( '&', $extra );
+		}
+
+		return esc_url_raw( $target . $fragment );
+	}
+
+	/**
+	 * Decoded base key of a raw query pair ('a%5B%5D=1' and 'a[]=1' => 'a').
+	 *
+	 * @param string $pair Raw "key=value" pair.
+	 * @return string
+	 */
+	private static function query_key( $pair ) {
+		$parts   = explode( '=', $pair, 2 );
+		$key     = rawurldecode( str_replace( '+', ' ', $parts[0] ) );
+		$bracket = strpos( $key, '[' );
+		return false === $bracket ? $key : substr( $key, 0, $bracket );
+	}
+
+	/**
 	 * Whether a target URL points to the source page itself.
 	 *
 	 * Compares against the canonical URL of the source page (not the current

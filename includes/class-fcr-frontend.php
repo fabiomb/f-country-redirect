@@ -102,6 +102,11 @@ class FCR_Frontend {
 		$target  = FCR_Redirect_Engine::resolve( $page_id, $country );
 
 		if ( $target ) {
+			if ( FCR_Settings::get( 'preserve_query', true ) && ! empty( $_SERVER['QUERY_STRING'] ) ) {
+				// Raw on purpose: with_query() keeps the original encoding and escapes the result.
+				$query  = wp_unslash( $_SERVER['QUERY_STRING'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				$target = FCR_Redirect_Engine::with_query( $target, $query, self::routing_query_vars() );
+			}
 			$status = 301 === (int) FCR_Settings::get( 'redirect_status', 302 ) ? 301 : 302;
 			nocache_headers();
 			wp_redirect( $target, $status ); // phpcs:ignore WordPress.Security.SafeRedirect
@@ -142,9 +147,22 @@ class FCR_Frontend {
 			'f-country-redirect',
 			'FCountryRedirect',
 			array(
-				'endpoint' => esc_url_raw( rest_url( 'f-country-redirect/v1/resolve' ) ),
-				'pageId'   => $page_id,
+				'endpoint'      => esc_url_raw( rest_url( 'f-country-redirect/v1/resolve' ) ),
+				'pageId'        => $page_id,
+				'preserveQuery' => (bool) FCR_Settings::get( 'preserve_query', true ),
+				'dropParams'    => self::routing_query_vars(),
 			)
 		);
+	}
+
+	/**
+	 * Query vars WordPress used to route this request (e.g. page_id with plain
+	 * permalinks): they belong to the source page and must not be forwarded.
+	 *
+	 * @return string[]
+	 */
+	private static function routing_query_vars() {
+		global $wp;
+		return ( $wp instanceof WP && is_array( $wp->query_vars ) ) ? array_keys( $wp->query_vars ) : array();
 	}
 }

@@ -36,6 +36,7 @@ class FCR_Settings {
 			'skip_logged_in'        => true,          // Do not redirect users who can manage options.
 			'skip_bots'             => true,          // Do not redirect known crawlers.
 			'redirect_status'       => 302,           // 301 | 302.
+			'preserve_query'        => true,          // Forward the visitor's query args (utm_*, gclid…) to the target.
 			'test_mode'             => false,         // Allow simulating the country via the fcr_country URL param.
 		);
 	}
