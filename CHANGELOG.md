@@ -5,6 +5,21 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.14.0] - 2026-10-01
+
+### Agregado
+
+- Shortcode `[fcr_country include="AR,UY,@LATAM" exclude="MX" unknown="hide|show"]…[/fcr_country]`: muestra el contenido solo a visitantes de esos países o regiones (`exclude` gana sobre `include`; `unknown` decide cuando no se detecta el país, por defecto oculta). El contenido pasa por `do_shortcode()` ([#24](https://github.com/fabiomb/f-country-redirect/issues/24)).
+- Bloque dinámico **Contenido por país** (`f-country-redirect/country-content`) con bloques internos y los campos incluir / excluir / país desconocido en la barra lateral, registrado con `block.json` y JS plano (sin paso de compilación). El servidor decide con la misma función que el shortcode (`FCR_Content::render()`) ([#24](https://github.com/fabiomb/f-country-redirect/issues/24)).
+
+### Seguridad
+
+- El contenido de otros mercados nunca llega al HTML: se decide en el servidor con el país del visitante (modo de prueba incluido) ([#24](https://github.com/fabiomb/f-country-redirect/issues/24)).
+
+### Cambiado
+
+- Las páginas cuyo contenido usa el shortcode o el bloque (detectado en `template_redirect`, y también al renderizar) definen `DONOTCACHEPAGE` y envían encabezados no-cache, porque su salida varía por visitante ([#24](https://github.com/fabiomb/f-country-redirect/issues/24)).
+
 ## [1.13.0] - 2026-10-01
 
 ### Agregado

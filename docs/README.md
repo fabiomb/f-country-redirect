@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.13.0
+- **Versión:** 1.14.0
 - **Licencia:** MIT
 
 ---
@@ -252,6 +252,22 @@ En **Reglas → Herramientas** (requiere `manage_options`):
 | `wp fcr lookup <ip>` | País de una IP con la fuente activa, sin caché. |
 | `wp fcr resolve <page_id> <país>` | Qué haría la regla de ese contenido para un país (`redirect`, `stay`, `none`, `unavailable`). |
 
+### 2.8 Contenido por país (shortcode y bloque)
+
+Para diferencias menores entre mercados sin duplicar páginas:
+
+```
+[fcr_country include="AR,UY,@LATAM" exclude="MX" unknown="hide"]Promo solo para estos países[/fcr_country]
+```
+
+- `include`: códigos ISO o regiones (`@EU`, `@LATAM`… ver 2.3) separados por coma; vacío = todos los países.
+- `exclude`: países o regiones donde **no** se muestra (gana sobre `include`).
+- `unknown`: `hide` (por defecto) o `show`, para cuando no se pudo detectar el país.
+- El contenido pasa por `do_shortcode()`. El mismo shortcode no se puede anidar dentro de sí mismo (limitación de WordPress); para anidar usá el bloque.
+- **Bloque “Contenido por país”** (`f-country-redirect/country-content`, categoría Diseño): contenedor con bloques internos y los mismos campos en la barra lateral. Es dinámico: el editor guarda los bloques internos y el servidor decide en cada visita (la misma función PHP que el shortcode, `FCR_Content::render()`). Sin paso de compilación (JS plano sobre `wp.blocks` / `wp.blockEditor`).
+- La decisión se toma **en el servidor** con `FCR_Geolocation::resolve_country()` (el país del visitante, cacheado por request): el contenido de otros mercados **nunca llega al HTML**. El modo de prueba (`?fcr_country=XX`) aplica. No hay excepciones para administradores ni bots: ven según su país real.
+- **Caché de páginas:** como la salida cambia según el visitante, en una página o entrada cuyo contenido usa el shortcode o el bloque el plugin define `DONOTCACHEPAGE` y envía los encabezados no-cache antes de la salida (en `template_redirect`); también lo hace al renderizar (por ejemplo en un widget). WP Super Cache, W3 Total Cache, WP Rocket y LiteSpeed Cache respetan `DONOTCACHEPAGE`. Un CDN o un caché que no lo lea (Varnish, Cloudflare con “Cache Everything”) debe excluir esas URLs; si no, todos los visitantes verían la versión del primero. En sitios con mucho tráfico preferí páginas distintas por mercado con una regla de redirección.
+
 ## 3. Cómo funciona
 
 ```
@@ -351,6 +367,7 @@ f-country-redirect/
 │  ├─ class-fcr-hreflang.php         hreflang automático (opcional)
 │  ├─ class-fcr-transfer.php         Exportar / importar JSON
 │  ├─ class-fcr-cli.php              Comandos WP-CLI (wp fcr …)
+│  ├─ class-fcr-content.php          Shortcode [fcr_country] y bloque “Contenido por país”
 │  ├─ class-fcr-frontend.php         Redirección server-side y script inline del modo cliente
 │  ├─ class-fcr-rest.php             Endpoint REST /resolve
 │  └─ providers/
@@ -360,6 +377,7 @@ f-country-redirect/
 │     ├─ class-fcr-provider-local.php  Lookup contra el archivo MMDB
 │     └─ class-fcr-provider-server-header.php  País del servidor / CDN (CF-IPCountry, GEOIP_*) con respaldo
 ├─ admin/                            UI de administración (incluye class-fcr-diagnostics.php)
+├─ blocks/country-content/          block.json y editor.js del bloque (sin compilación)
 ├─ languages/                        Traducciones (text domain f-country-redirect)
 └─ public/assets/f-country-redirect.js  Cliente del modo caché (se imprime inline en el <head>)
 ```
