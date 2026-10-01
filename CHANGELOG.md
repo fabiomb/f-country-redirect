@@ -5,6 +5,21 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.3] - 2026-10-01
+
+### Seguridad
+
+- La base MMDB descargada ya no se puede bajar desde la web: el directorio de datos incluye un `.htaccess` que deniega todo acceso (Apache 2.2 y 2.4) y un `index.php`, que se recrean si faltan al descargar la base o al abrir la pestaña Base de datos ([#3](https://github.com/fabiomb/f-country-redirect/issues/3)).
+- El archivo se guarda con un nombre no adivinable (`db-<aleatorio>.mmdb`, opción `fcr_db_filename`); el `db.mmdb` de versiones anteriores se renombra automáticamente. Los archivos temporales usan el mismo prefijo aleatorio ([#3](https://github.com/fabiomb/f-country-redirect/issues/3)).
+
+### Agregado
+
+- Constante `FCR_DATA_DIR` para guardar la base en un directorio propio (por ejemplo, fuera del docroot) y snippet de Nginx en la documentación ([#3](https://github.com/fabiomb/f-country-redirect/issues/3)).
+
+### Corregido
+
+- La desinstalación borra también los archivos ocultos (`.htaccess`) para poder eliminar el directorio, borra la opción `fcr_db_filename` y respeta `FCR_DATA_DIR` (ahí solo borra los archivos propios del plugin) ([#3](https://github.com/fabiomb/f-country-redirect/issues/3)).
+
 ## [1.1.2] - 2026-10-01
 
 ### Corregido

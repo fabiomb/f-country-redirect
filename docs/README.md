@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.1.2
+- **Versión:** 1.1.3
 - **Licencia:** MIT
 
 ---
@@ -44,7 +44,7 @@ Aplica cuando la **Fuente de datos** es `ipinfo.io (base local MMDB)` o `MaxMind
 
 1. Cargá la credencial correspondiente en Ajustes (token de ipinfo o license key de MaxMind).
 2. En **Base de datos**, hacé clic en **Descargar base**.
-3. El plugin descarga el archivo (`.mmdb` de ipinfo o `.tar.gz` de MaxMind), lo prepara y lo **guarda en disco** (`wp-content/uploads/f-country-redirect/db.mmdb`). **No se importa nada a MySQL**: las consultas se hacen leyendo el archivo directamente.
+3. El plugin descarga el archivo (`.mmdb` de ipinfo o `.tar.gz` de MaxMind), lo prepara y lo **guarda en disco** (`wp-content/uploads/f-country-redirect/db-<aleatorio>.mmdb`, ver “Protección del archivo” más abajo). **No se importa nada a MySQL**: las consultas se hacen leyendo el archivo directamente.
 4. Podés ver la fuente activa, el tamaño y la fecha de compilación de la base, o **Borrar base local**.
 
 **Actualizar la base:** usá el botón **Actualizar base ahora** cuando quieras refrescar los datos (ipinfo y GeoLite2 se actualizan seguido). Vuelve a descargar y reemplaza el archivo anterior de forma atómica.
@@ -54,6 +54,26 @@ Aplica cuando la **Fuente de datos** es `ipinfo.io (base local MMDB)` o `MaxMind
 > **MaxMind** se entrega como `.tar.gz` y requiere la extensión **Phar** de PHP para extraer el `.mmdb`. Ambas fuentes cubren **IPv4 e IPv6**.
 
 El modo **ipinfo.io (API)** no requiere descargar base: consulta en tiempo real. La base local conviene cuando querés **muchos más hits sin impactar el uso de API**.
+
+#### Protección del archivo
+
+La base descargada (~5-25 MB) no debe poder bajarse desde la web:
+
+- El archivo se guarda con un **nombre no adivinable** (`db-<12 caracteres aleatorios>.mmdb`, guardado en la opción `fcr_db_filename`). Al actualizar desde una versión anterior, el viejo `db.mmdb` se renombra automáticamente.
+- El directorio incluye un **`.htaccess`** que deniega todo acceso (Apache 2.2 y 2.4) y un `index.php` vacío. Se recrean si faltan al descargar la base o al abrir la pestaña **Base de datos**.
+- **Nginx** no lee `.htaccess`: agregá en el bloque `server` de tu sitio:
+
+  ```nginx
+  location ^~ /wp-content/uploads/f-country-redirect/ { deny all; }
+  ```
+
+- **Directorio propio:** podés guardar la base fuera del docroot definiendo en `wp-config.php` una ruta absoluta:
+
+  ```php
+  define( 'FCR_DATA_DIR', '/home/usuario/fcr-data' );
+  ```
+
+  El directorio se crea si no existe y tiene que tener permisos de escritura para PHP. Si cambiás esta constante, volvé a descargar la base.
 
 ### 2.3 Reglas
 
@@ -114,7 +134,7 @@ Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP pu
 
 ## 6. Desinstalación
 
-Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, el archivo MMDB descargado, los transients de caché y cualquier tabla heredada de versiones anteriores.
+Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, el archivo MMDB descargado y su directorio (incluido el `.htaccess`; con `FCR_DATA_DIR` solo se borran los archivos propios del plugin), los transients de caché y cualquier tabla heredada de versiones anteriores.
 
 ## 7. Estructura del código
 

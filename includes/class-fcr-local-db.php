@@ -15,7 +15,11 @@ defined( 'ABSPATH' ) || exit;
  */
 class FCR_Local_Db {
 
-	const DB_FILENAME = 'db.mmdb';
+	/** Filename used up to 1.1.2 (guessable, migrated to a random name). */
+	const LEGACY_FILENAME = 'db.mmdb';
+
+	/** Option holding the random database filename. */
+	const FILENAME_OPTION = 'fcr_db_filename';
 
 	/** @var FCR_Mmdb_Reader|null Cached reader for the current request. */
 	private static $reader = null;
@@ -24,17 +28,79 @@ class FCR_Local_Db {
 	private static $failed = false;
 
 	/**
-	 * Data directory inside uploads.
+	 * Data directory: FCR_DATA_DIR when defined, otherwise inside uploads.
 	 *
 	 * @return string
 	 */
 	public static function data_dir() {
-		$uploads = wp_upload_dir();
-		$dir     = trailingslashit( $uploads['basedir'] ) . 'f-country-redirect';
+		if ( defined( 'FCR_DATA_DIR' ) && '' !== (string) FCR_DATA_DIR ) {
+			$dir = untrailingslashit( (string) FCR_DATA_DIR );
+		} else {
+			$uploads = wp_upload_dir();
+			$dir     = trailingslashit( $uploads['basedir'] ) . 'f-country-redirect';
+		}
 		if ( ! file_exists( $dir ) ) {
 			wp_mkdir_p( $dir );
+			self::protect( $dir );
 		}
 		return trailingslashit( $dir );
+	}
+
+	/**
+	 * Write the files that block web access to the data directory when missing.
+	 *
+	 * Called on directory creation, on update() and on the admin database screen,
+	 * never on front-end lookups.
+	 *
+	 * @param string|null $dir Directory; defaults to data_dir().
+	 * @return void
+	 */
+	public static function protect( $dir = null ) {
+		$dir = trailingslashit( null === $dir ? self::data_dir() : $dir );
+		if ( ! is_dir( $dir ) ) {
+			return;
+		}
+
+		$files = array(
+			'.htaccess' => "# F Country Redirect: deny web access to the local database.\n"
+				. "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n"
+				. "<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n",
+			'index.php' => "<?php // Silence is golden.\n",
+		);
+		foreach ( $files as $name => $content ) {
+			if ( ! file_exists( $dir . $name ) ) {
+				@file_put_contents( $dir . $name, $content ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			}
+		}
+	}
+
+	/**
+	 * Non-guessable database filename (db-<random>.mmdb), stored in an option.
+	 *
+	 * Migrates the legacy db.mmdb by renaming it the first time.
+	 *
+	 * @return string
+	 */
+	public static function db_filename() {
+		$name = get_option( self::FILENAME_OPTION, '' );
+		if ( is_string( $name ) && preg_match( '/^db-[A-Za-z0-9]{12}\.mmdb$/', $name ) ) {
+			return $name;
+		}
+
+		$dir = self::data_dir();
+		self::protect( $dir ); // One-time on upgrade: existing directories had no protection files.
+
+		$name   = 'db-' . wp_generate_password( 12, false ) . '.mmdb';
+		$legacy = $dir . self::LEGACY_FILENAME;
+		if ( is_file( $legacy ) ) {
+			// Only the request that moves the file stores the name, so a concurrent
+			// migration cannot leave the option pointing to a missing file.
+			if ( ! @rename( $legacy, $dir . $name ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+				return self::LEGACY_FILENAME;
+			}
+		}
+		update_option( self::FILENAME_OPTION, $name, true );
+		return $name;
 	}
 
 	/**
@@ -43,7 +109,17 @@ class FCR_Local_Db {
 	 * @return string
 	 */
 	public static function db_path() {
-		return self::data_dir() . self::DB_FILENAME;
+		return self::data_dir() . self::db_filename();
+	}
+
+	/**
+	 * Path for a temporary working file, sharing the random prefix of the database.
+	 *
+	 * @param string $suffix File suffix (e.g. 'download.tmp').
+	 * @return string
+	 */
+	private static function work_path( $suffix ) {
+		return self::data_dir() . substr( self::db_filename(), 0, -5 ) . '-' . $suffix;
 	}
 
 	/**
@@ -252,8 +328,8 @@ class FCR_Local_Db {
 			}
 		}
 
-		$dir = self::data_dir();
-		$tmp = $dir . 'download.tmp';
+		self::protect();
+		$tmp = self::work_path( 'download.tmp' );
 		self::safe_unlink( $tmp );
 
 		// ipinfo also accepts the token via Authorization header (the query token can be
@@ -264,7 +340,7 @@ class FCR_Local_Db {
 			return $download;
 		}
 
-		$staged = $dir . self::DB_FILENAME . '.new';
+		$staged = self::db_path() . '.new';
 		self::safe_unlink( $staged );
 		$prepared = ( 'maxmind' === $source )
 			? self::extract_maxmind( $tmp, $staged )
@@ -412,7 +488,7 @@ class FCR_Local_Db {
 			return new WP_Error( 'fcr_no_phar', __( 'La extensión Phar de PHP es necesaria para extraer la base de MaxMind (.tar.gz).', 'f-country-redirect' ) );
 		}
 
-		$targz = self::data_dir() . 'maxmind-download.tar.gz';
+		$targz = self::work_path( 'maxmind-download.tar.gz' );
 		self::safe_unlink( $targz );
 		if ( ! @copy( $tmp, $targz ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 			return new WP_Error( 'fcr_copy', __( 'No se pudo guardar el paquete de MaxMind.', 'f-country-redirect' ) );

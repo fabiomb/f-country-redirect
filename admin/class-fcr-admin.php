@@ -299,6 +299,7 @@ class FCR_Admin {
 	 * @return void
 	 */
 	public function render_database() {
+		FCR_Local_Db::protect(); // Restore the web-access protection files if they were removed.
 		require FCR_PATH . 'admin/views/database-page.php';
 	}
 
