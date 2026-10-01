@@ -5,6 +5,18 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.5] - 2026-10-01
+
+### Seguridad
+
+- Con “Confiar en proxy” activo, las cabeceras de proxy solo se usan si `REMOTE_ADDR` es un proxy de confianza; si no, se ignoran y se usa la IP de la conexión. Antes cualquier visitante podía falsear su país enviando `X-Forwarded-For` o `CF-Connecting-IP` ([#5](https://github.com/fabiomb/f-country-redirect/issues/5)).
+- `CF-Connecting-IP` solo se acepta cuando la conexión viene de un rango de Cloudflare, y `X-Forwarded-For` se recorre de derecha a izquierda devolviendo la primera IP que no sea un proxy de confianza ([#5](https://github.com/fabiomb/f-country-redirect/issues/5)).
+
+### Agregado
+
+- Ajustes “Proxies de confianza”: rangos de Cloudflare (filtrables con `fcr_cloudflare_ranges`), redes privadas/locales y una lista propia de IPs o rangos CIDR IPv4/IPv6; las entradas inválidas se descartan al guardar ([#5](https://github.com/fabiomb/f-country-redirect/issues/5)).
+- Helper `FCR_Geolocation::cidr_match()` / `ip_in_ranges()` para comparar IPs contra rangos CIDR IPv4 e IPv6 ([#5](https://github.com/fabiomb/f-country-redirect/issues/5)).
+
 ## [1.1.4] - 2026-10-01
 
 ### Seguridad

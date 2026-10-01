@@ -21,19 +21,22 @@ class FCR_Settings {
 	 */
 	public static function defaults() {
 		return array(
-			'enabled'             => false,
-			'provider'            => 'ipinfo_api', // ipinfo_api | ipinfo_local | maxmind_local.
-			'ipinfo_token'        => '',
-			'ipinfo_file'         => 'country_asn.mmdb', // ipinfo free MMDB filename.
-			'maxmind_license_key' => '',
-			'maxmind_edition'     => 'GeoLite2-Country', // MaxMind edition id.
-			'cache_mode'          => 'server',      // server | client.
-			'cache_ttl'           => 3600,          // Seconds to cache an IP->country result.
-			'trust_proxy'         => false,         // Trust proxy headers (Cloudflare / X-Forwarded-For).
-			'skip_logged_in'      => true,          // Do not redirect users who can manage options.
-			'skip_bots'           => true,          // Do not redirect known crawlers.
-			'redirect_status'     => 302,           // 301 | 302.
-			'test_mode'           => false,         // Allow simulating the country via the fcr_country URL param.
+			'enabled'               => false,
+			'provider'              => 'ipinfo_api', // ipinfo_api | ipinfo_local | maxmind_local.
+			'ipinfo_token'          => '',
+			'ipinfo_file'           => 'country_asn.mmdb', // ipinfo free MMDB filename.
+			'maxmind_license_key'   => '',
+			'maxmind_edition'       => 'GeoLite2-Country', // MaxMind edition id.
+			'cache_mode'            => 'server',      // server | client.
+			'cache_ttl'             => 3600,          // Seconds to cache an IP->country result.
+			'trust_proxy'           => false,         // Trust proxy headers (Cloudflare / X-Forwarded-For).
+			'trusted_proxies'       => '',            // Extra proxy IPs/CIDRs, one per line or comma-separated.
+			'trust_private_proxies' => true,          // Private/loopback peers count as trusted proxies.
+			'trust_cloudflare'      => true,          // Cloudflare edge ranges count as trusted proxies.
+			'skip_logged_in'        => true,          // Do not redirect users who can manage options.
+			'skip_bots'             => true,          // Do not redirect known crawlers.
+			'redirect_status'       => 302,           // 301 | 302.
+			'test_mode'             => false,         // Allow simulating the country via the fcr_country URL param.
 		);
 	}
 

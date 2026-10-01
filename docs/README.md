@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.1.4
+- **Versión:** 1.1.5
 - **Licencia:** MIT
 
 ---
@@ -31,12 +31,13 @@ Menú lateral **F Country Redirect**, con tres pestañas:
 | **Modo de caché** | `Servidor` (redirección PHP) o `Cliente` (JS + REST, para plugins de caché). |
 | **Caché de IP → País** | Segundos que se cachea el resultado de una IP (reduce consultas). |
 | **Código de redirección** | `302` (temporal) o `301` (permanente). |
-| **Confiar en proxy** | Usa cabeceras `CF-Connecting-IP` / `X-Forwarded-For` (activá solo detrás de Cloudflare o proxy propio). |
+| **Confiar en proxy** | Usa cabeceras `CF-Connecting-IP` / `X-Forwarded-For` / `X-Real-IP` (activá solo detrás de Cloudflare o proxy propio). Las cabeceras solo se aceptan si la conexión viene de un **proxy de confianza**. |
+| **Proxies de confianza** | Qué se considera proxy de confianza: rangos de **Cloudflare** (activado por defecto, filtrable con `fcr_cloudflare_ranges`), redes **privadas/locales** (10/8, 172.16/12, 192.168/16, 127/8, ::1, fc00::/7, fe80::/10; activado por defecto) y una lista propia de IPs o rangos CIDR (IPv4/IPv6, uno por línea o separados por coma). |
 | **No redirigir a administradores** | Permite que los admins naveguen el sitio sin ser redirigidos. |
 | **No redirigir a bots** | Evita redirigir crawlers (SEO / previews). |
 | **Modo de prueba** | Permite simular el país con `?fcr_country=XX` en la URL (ver sección 3.1). |
 
-> **Seguridad:** activá "Confiar en proxy" únicamente si tu sitio está realmente detrás de un proxy confiable. De lo contrario, un visitante podría falsear su país mediante cabeceras HTTP.
+> **Seguridad:** activá "Confiar en proxy" únicamente si tu sitio está realmente detrás de un proxy confiable. Aun activado, si la conexión (`REMOTE_ADDR`) no viene de un proxy de confianza se ignoran todas las cabeceras, así nadie puede falsear su país enviándolas directamente. `CF-Connecting-IP` solo se acepta desde IPs de Cloudflare; en `X-Forwarded-For` se toma la primera IP no confiable recorriendo la lista **de derecha a izquierda** (las entradas de la izquierda las puede inventar el cliente).
 
 ### 2.2 Base de datos (fuentes locales)
 

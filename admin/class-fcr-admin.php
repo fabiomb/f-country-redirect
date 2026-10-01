@@ -123,20 +123,27 @@ class FCR_Admin {
 			$provider = 'ipinfo_api';
 		}
 
+		// Trusted proxies: keep only valid IPs/CIDRs, one per line.
+		$proxies = isset( $_POST['trusted_proxies'] ) ? sanitize_textarea_field( wp_unslash( $_POST['trusted_proxies'] ) ) : '';
+		$proxies = implode( "\n", FCR_Geolocation::parse_ip_list( $proxies ) );
+
 		$data = array(
-			'enabled'             => ! empty( $_POST['enabled'] ),
-			'provider'            => $provider,
-			'ipinfo_token'        => isset( $_POST['ipinfo_token'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_token'] ) ) : '',
-			'ipinfo_file'         => isset( $_POST['ipinfo_file'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_file'] ) ) : 'country_asn.mmdb',
-			'maxmind_license_key' => isset( $_POST['maxmind_license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_license_key'] ) ) : '',
-			'maxmind_edition'     => isset( $_POST['maxmind_edition'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_edition'] ) ) : 'GeoLite2-Country',
-			'cache_mode'          => isset( $_POST['cache_mode'] ) && 'client' === $_POST['cache_mode'] ? 'client' : 'server',
-			'cache_ttl'           => isset( $_POST['cache_ttl'] ) ? max( 0, absint( $_POST['cache_ttl'] ) ) : 3600,
-			'trust_proxy'         => ! empty( $_POST['trust_proxy'] ),
-			'skip_logged_in'      => ! empty( $_POST['skip_logged_in'] ),
-			'skip_bots'           => ! empty( $_POST['skip_bots'] ),
-			'redirect_status'     => isset( $_POST['redirect_status'] ) && '301' === (string) $_POST['redirect_status'] ? 301 : 302,
-			'test_mode'           => ! empty( $_POST['test_mode'] ),
+			'enabled'               => ! empty( $_POST['enabled'] ),
+			'provider'              => $provider,
+			'ipinfo_token'          => isset( $_POST['ipinfo_token'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_token'] ) ) : '',
+			'ipinfo_file'           => isset( $_POST['ipinfo_file'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_file'] ) ) : 'country_asn.mmdb',
+			'maxmind_license_key'   => isset( $_POST['maxmind_license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_license_key'] ) ) : '',
+			'maxmind_edition'       => isset( $_POST['maxmind_edition'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_edition'] ) ) : 'GeoLite2-Country',
+			'cache_mode'            => isset( $_POST['cache_mode'] ) && 'client' === $_POST['cache_mode'] ? 'client' : 'server',
+			'cache_ttl'             => isset( $_POST['cache_ttl'] ) ? max( 0, absint( $_POST['cache_ttl'] ) ) : 3600,
+			'trust_proxy'           => ! empty( $_POST['trust_proxy'] ),
+			'trusted_proxies'       => $proxies,
+			'trust_private_proxies' => ! empty( $_POST['trust_private_proxies'] ),
+			'trust_cloudflare'      => ! empty( $_POST['trust_cloudflare'] ),
+			'skip_logged_in'        => ! empty( $_POST['skip_logged_in'] ),
+			'skip_bots'             => ! empty( $_POST['skip_bots'] ),
+			'redirect_status'       => isset( $_POST['redirect_status'] ) && '301' === (string) $_POST['redirect_status'] ? 301 : 302,
+			'test_mode'             => ! empty( $_POST['test_mode'] ),
 		);
 
 		FCR_Settings::update( $data );

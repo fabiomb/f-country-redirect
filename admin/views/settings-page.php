@@ -108,6 +108,19 @@ $cr = FCR_Settings::all();
 			</tr>
 
 			<tr>
+				<th scope="row"><label for="fcr_trusted_proxies"><?php esc_html_e( 'Proxies de confianza', 'f-country-redirect' ); ?></label></th>
+				<td>
+					<p class="description"><?php esc_html_e( 'Solo aplica con “Confiar en cabeceras de proxy” activo. Las cabeceras se usan únicamente si la conexión llega desde un proxy de confianza; si no, se usa la IP de la conexión y se ignoran las cabeceras.', 'f-country-redirect' ); ?></p>
+					<label><input type="checkbox" name="trust_cloudflare" value="1" <?php checked( $cr['trust_cloudflare'] ); ?> /> <?php esc_html_e( 'Confiar en los rangos de IP de Cloudflare (usa CF-Connecting-IP)', 'f-country-redirect' ); ?></label><br />
+					<label><input type="checkbox" name="trust_private_proxies" value="1" <?php checked( $cr['trust_private_proxies'] ); ?> /> <?php esc_html_e( 'Confiar en proxies de red privada o local (10/8, 172.16/12, 192.168/16, 127/8, ::1, fc00::/7, fe80::/10)', 'f-country-redirect' ); ?></label>
+					<p>
+						<textarea id="fcr_trusted_proxies" name="trusted_proxies" rows="4" cols="40" class="code" placeholder="203.0.113.10&#10;198.51.100.0/24"><?php echo esc_textarea( $cr['trusted_proxies'] ); ?></textarea>
+					</p>
+					<p class="description"><?php esc_html_e( 'Otras IPs o rangos CIDR de tus proxies o balanceadores (IPv4 o IPv6), uno por línea o separados por coma. Las entradas inválidas se descartan al guardar.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
 				<th scope="row"><?php esc_html_e( 'Modo de prueba', 'f-country-redirect' ); ?></th>
 				<td>
 					<label><input type="checkbox" name="test_mode" value="1" <?php checked( $cr['test_mode'] ); ?> /> <?php esc_html_e( 'Permitir simular el país con el parámetro de URL ?fcr_country=XX', 'f-country-redirect' ); ?></label>

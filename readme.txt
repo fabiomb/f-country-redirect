@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -43,7 +43,7 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.1.4 =
-* Seguridad: la descarga de la base ya no reintenta automaticamente sin verificar SSL; solo en entornos 'local' o con la constante FCR_ALLOW_INSECURE_DOWNLOAD, y en ese caso lo avisa.
+= 1.1.5 =
+* Seguridad: con "Confiar en proxy" activo, las cabeceras CF-Connecting-IP / X-Forwarded-For / X-Real-IP solo se aceptan si la conexion viene de un proxy de confianza (Cloudflare, red privada o lista propia de IPs/CIDR).
 
 Historial completo en CHANGELOG.md.
