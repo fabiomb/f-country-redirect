@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -44,7 +44,7 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.6.0 =
-* Pantalla Reglas: las listas completas de paginas se reemplazaron por un buscador de paginas por titulo o ID (AJAX, accesible con teclado), liviano aunque el sitio tenga miles de paginas.
+= 1.6.1 =
+* Los destinos solo pueden ser paginas publicadas: el selector de destino filtra, se avisa al guardar y en ejecucion nunca se redirige a una pagina no publicada.
 
 Historial completo en CHANGELOG.md.

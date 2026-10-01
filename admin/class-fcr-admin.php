@@ -372,14 +372,19 @@ class FCR_Admin {
 	 * AJAX: search pages by title (or ID) for the page selector of the rules screen.
 	 *
 	 * GET/POST params: nonce, q (text or numeric ID), post_type (default 'page'; only
-	 * SEARCH_POST_TYPES are accepted). Requires the post type's edit capability
-	 * (edit_pages for pages). Returns up to SEARCH_LIMIT items: id, title, status,
-	 * status_label, permalink.
+	 * SEARCH_POST_TYPES are accepted), context ('source' default, or 'destination':
+	 * only published pages, since visitors cannot see the others). Requires the post
+	 * type's edit capability (edit_pages for pages). Returns up to SEARCH_LIMIT items:
+	 * id, title, status, status_label, permalink.
 	 *
 	 * @return void
 	 */
 	public function ajax_search_pages() {
 		check_ajax_referer( self::SEARCH_NONCE, 'nonce' );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified above.
+		$context  = isset( $_REQUEST['context'] ) ? sanitize_key( wp_unslash( $_REQUEST['context'] ) ) : 'source';
+		$statuses = 'destination' === $context ? array( 'publish' ) : self::SEARCH_STATUSES;
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified above.
 		$post_type = isset( $_REQUEST['post_type'] ) ? sanitize_key( wp_unslash( $_REQUEST['post_type'] ) ) : 'page';
@@ -399,14 +404,14 @@ class FCR_Admin {
 		$search_id = ltrim( $search, '#' );
 		if ( '' !== $search_id && ctype_digit( $search_id ) ) {
 			$post = get_post( (int) $search_id );
-			if ( $post && $post_type === $post->post_type && in_array( $post->post_status, self::SEARCH_STATUSES, true ) ) {
+			if ( $post && $post_type === $post->post_type && in_array( $post->post_status, $statuses, true ) ) {
 				$found[ $post->ID ] = $post;
 			}
 		}
 
 		$args = array(
 			'post_type'              => $post_type,
-			'post_status'            => self::SEARCH_STATUSES,
+			'post_status'            => $statuses,
 			'posts_per_page'         => self::SEARCH_LIMIT,
 			'no_found_rows'          => true,
 			'update_post_meta_cache' => false,
@@ -459,9 +464,10 @@ class FCR_Admin {
 	 * @param string $name     Field name for the page ID (e.g. 'source_id', 'fcr_page[]').
 	 * @param int    $selected Selected page ID (0 for none).
 	 * @param string $input_id Optional id for the visible input (for a <label for>).
+	 * @param string $context  'source' (any status) or 'destination' (published pages only).
 	 * @return void
 	 */
-	public static function page_picker( $name, $selected = 0, $input_id = '' ) {
+	public static function page_picker( $name, $selected = 0, $input_id = '', $context = 'source' ) {
 		$selected = (int) $selected;
 		$label    = '';
 		if ( $selected > 0 ) {
@@ -469,7 +475,7 @@ class FCR_Admin {
 			$label = $post ? sprintf( '%s (#%d)', self::plain_title( $post ), $selected ) : sprintf( '#%d', $selected );
 		}
 		?>
-		<span class="fcr-page-picker" data-post-type="page">
+		<span class="fcr-page-picker" data-post-type="page" data-context="<?php echo 'destination' === $context ? 'destination' : 'source'; ?>">
 			<input type="hidden" class="fcr-page-id" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $selected > 0 ? $selected : '' ); ?>" />
 			<input type="text" class="fcr-page-search"<?php echo '' !== $input_id ? ' id="' . esc_attr( $input_id ) . '"' : ' aria-label="' . esc_attr__( 'Página del sitio', 'f-country-redirect' ) . '"'; ?> value="<?php echo esc_attr( $label ); ?>" data-label="<?php echo esc_attr( $label ); ?>" placeholder="<?php esc_attr_e( 'Buscá una página por título o ID…', 'f-country-redirect' ); ?>" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" />
 			<?php // Mouse shortcut only: from the keyboard, emptying the field removes the selection. ?>

@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.6.0
+- **Versión:** 1.6.1
 - **Licencia:** MIT
 
 ---
@@ -107,16 +107,16 @@ Un **destino** puede ser:
 - un **ID de página** de WordPress (ej. `42`), o
 - una **URL completa** (ej. `https://tienda.midominio.com/us`).
 
-**Selector de páginas:** la página origen y las páginas destino se eligen con un buscador: escribí parte del título o el ID (también `#42`) y elegí de la lista (hasta 20 resultados, con el estado si la página no está publicada: borrador, pendiente, programada o privada). Sin texto muestra las páginas editadas más recientemente. Se maneja con el teclado (flechas, Enter para elegir, Escape para cerrar o cancelar); si salís del campo sin elegir, vuelve a la página que estaba elegida, y vaciar el campo (o la ✕) quita la selección. La pantalla ya no carga la lista completa de páginas en cada campo, así que se mantiene liviana aunque el sitio tenga miles de páginas.
+**Selector de páginas:** la página origen y las páginas destino se eligen con un buscador: escribí parte del título o el ID (también `#42`) y elegí de la lista (hasta 20 resultados). El selector de **página origen** ofrece también páginas no publicadas (con su estado: borrador, pendiente, programada o privada); los de **destino** solo ofrecen páginas **publicadas**, porque los visitantes no pueden ver las demás. Sin texto muestra las páginas editadas más recientemente. Se maneja con el teclado (flechas, Enter para elegir, Escape para cerrar o cancelar); si salís del campo sin elegir, vuelve a la página que estaba elegida, y vaciar el campo (o la ✕) quita la selección. La pantalla ya no carga la lista completa de páginas en cada campo, así que se mantiene liviana aunque el sitio tenga miles de páginas.
 
-La búsqueda usa `admin-ajax.php?action=fcr_search_pages` (parámetros `q`, `post_type` —por ahora solo `page`— y `nonce`), requiere el permiso de edición del tipo de contenido (`edit_pages`) y devuelve `id`, `title`, `status`, `status_label` y `permalink`.
+La búsqueda usa `admin-ajax.php?action=fcr_search_pages` (parámetros `q`, `post_type` —por ahora solo `page`—, `context` —`source` o `destination`, solo publicadas— y `nonce`), requiere el permiso de edición del tipo de contenido (`edit_pages`) y devuelve `id`, `title`, `status`, `status_label` y `permalink`.
 
 **Permanecer en la página:** si el destino (por defecto o de un grupo) es la **misma página origen**, el visitante se queda en ella. Sirve para que ciertos países no sean redirigidos (por ejemplo: destino por defecto = la propia página y solo `AR` → otra página).
 
 **Validación al guardar:**
 
 - **Errores** (la regla no se guarda y el formulario vuelve con lo que cargaste): falta la página origen; códigos que no son ISO 3166-1 válidos (con sugerencia para errores comunes, por ejemplo `UK` → `GB`, `EL` → `GR`; se acepta `XK` para Kosovo); grupo con países pero sin destino; grupo con destino pero sin países; el mismo país en dos grupos de la misma regla.
-- **Avisos** (la regla se guarda): otra regla activa usa la misma página origen (solo se aplica la primera de la lista); posible **ciclo de redirección** entre reglas con destinos a páginas del sitio (A → B → A, o cadenas más largas), indicando para qué países ocurre. Las auto-referencias (permanecer) no cuentan como ciclo; los destinos con URL no se siguen.
+- **Avisos** (la regla se guarda): una página destino **no publicada** o que ya no existe (mientras tanto esos visitantes no se redirigen); otra regla activa usa la misma página origen (solo se aplica la primera de la lista); posible **ciclo de redirección** entre reglas con destinos a páginas del sitio (A → B → A, o cadenas más largas), indicando para qué países ocurre. Las auto-referencias (permanecer) no cuentan como ciclo; los destinos con URL no se siguen.
 
 ### 2.4 País provisto por el servidor / CDN
 
@@ -182,6 +182,7 @@ Visitante abre la página origen
 ```
 
 - El país se resuelve **siempre en el servidor** (por IP). El modo Cliente solo cambia *dónde* se dispara la redirección, para no romper la caché de página.
+- **Solo páginas publicadas:** si una página destino deja de estar publicada (borrador, programada, privada, papelera), no se redirige a ella: el visitante se queda en la página origen en lugar de recibir un 404.
 - **Prevención de loops:** nunca se redirige una página hacia sí misma (comparación por ID y por URL canónica de la página origen: host, ruta y query string normalizados). Que el destino sea la misma página origen significa "quedarse".
 - **Endpoint REST** (lo usa el modo Cliente): `GET /wp-json/f-country-redirect/v1/resolve?page_id=ID` → `{ "redirect": "https://…" | null }`.
   - Parámetros: `page_id` (obligatorio, la página origen) y `fcr_country` (opcional, solo con Modo de prueba activo).

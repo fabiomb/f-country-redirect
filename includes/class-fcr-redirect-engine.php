@@ -73,6 +73,9 @@ class FCR_Redirect_Engine {
 	/**
 	 * Turn a destination value (page id or URL) into an absolute URL.
 	 *
+	 * A page id only resolves while the page is published: a draft, scheduled,
+	 * private or trashed page would give visitors a 404 (or leak its URL).
+	 *
 	 * @param string $destination Page id or absolute URL.
 	 * @return string|null
 	 */
@@ -83,6 +86,9 @@ class FCR_Redirect_Engine {
 		}
 
 		if ( is_numeric( $destination ) ) {
+			if ( 'publish' !== get_post_status( (int) $destination ) ) {
+				return null;
+			}
 			$url = get_permalink( (int) $destination );
 			return $url ? $url : null;
 		}

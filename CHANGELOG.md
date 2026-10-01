@@ -5,6 +5,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.6.1] - 2026-10-01
+
+### Corregido
+
+- Los selectores de página **destino** (destino por defecto y grupos) solo ofrecen páginas publicadas; el de página origen sigue ofreciendo todos los estados. Redirigir al público a un borrador, una página programada o privada daba un 404 o exponía su URL. El endpoint `fcr_search_pages` acepta `context=destination` (seguimiento de [#17](https://github.com/fabiomb/f-country-redirect/issues/17)).
+- En ejecución, un destino que es una página no publicada (o que ya no existe) no redirige: el visitante se queda en la página origen. Cubre páginas que se despublican después de guardar la regla (seguimiento de [#17](https://github.com/fabiomb/f-country-redirect/issues/17)).
+
+### Agregado
+
+- Aviso al guardar una regla cuando una página destino no está publicada o no existe (seguimiento de [#17](https://github.com/fabiomb/f-country-redirect/issues/17)).
+
 ## [1.6.0] - 2026-10-01
 
 ### Rendimiento

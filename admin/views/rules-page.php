@@ -72,7 +72,7 @@ endif;
  */
 if ( ! function_exists( 'fcr_dest_fields' ) ) :
 function fcr_dest_fields( $page_name, $url_name, $page_sel = 0, $url_value = '', $input_id = '' ) {
-	FCR_Admin::page_picker( $page_name, (int) $page_sel, $input_id );
+	FCR_Admin::page_picker( $page_name, (int) $page_sel, $input_id, 'destination' );
 	printf(
 		' <input type="url" name="%1$s" value="%2$s" class="fcr-dest-url" placeholder="%3$s" />',
 		esc_attr( $url_name ),

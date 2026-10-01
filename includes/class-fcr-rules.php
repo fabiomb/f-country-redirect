@@ -157,8 +157,52 @@ class FCR_Rules {
 		$errors = array_values( array_unique( $errors ) );
 		return array(
 			'errors'   => $errors,
-			'warnings' => $errors ? array() : self::warnings( $rule, $rules, $label ),
+			'warnings' => $errors ? array() : array_merge( self::unpublished_warnings( $rule, $label ), self::warnings( $rule, $rules, $label ) ),
 		);
+	}
+
+	/**
+	 * Internal destinations that are not published (or no longer exist): visitors
+	 * are not redirected there until the page is published.
+	 *
+	 * @param array    $rule  Submitted rule.
+	 * @param callable $label Page label callback.
+	 * @return string[]
+	 */
+	private static function unpublished_warnings( array $rule, $label ) {
+		$source = isset( $rule['source_id'] ) ? (int) $rule['source_id'] : 0;
+		$dests  = array( isset( $rule['default_destination'] ) ? $rule['default_destination'] : '' );
+		foreach ( (array) ( isset( $rule['countries'] ) ? $rule['countries'] : array() ) as $group ) {
+			$dests[] = isset( $group['destination'] ) ? $group['destination'] : '';
+		}
+
+		$warnings = array();
+		foreach ( array_unique( array_map( 'trim', array_map( 'strval', $dests ) ) ) as $dest ) {
+			if ( '' === $dest || ! ctype_digit( $dest ) || (int) $dest === $source ) {
+				continue; // URL, empty or "stay".
+			}
+			$status = get_post_status( (int) $dest );
+			if ( 'publish' === $status ) {
+				continue;
+			}
+			$warnings[] = false === $status
+				/* translators: %s: page label. */
+				? sprintf( __( 'La página destino %s no existe: los visitantes de ese destino no se redirigen.', 'f-country-redirect' ), call_user_func( $label, (int) $dest ) )
+				/* translators: 1: page label, 2: post status label. */
+				: sprintf( __( 'La página destino %1$s no está publicada (%2$s): los visitantes de ese destino no se redirigen hasta que se publique.', 'f-country-redirect' ), call_user_func( $label, (int) $dest ), self::status_label( $status ) );
+		}
+		return $warnings;
+	}
+
+	/**
+	 * Human label of a post status.
+	 *
+	 * @param string $status Status key.
+	 * @return string
+	 */
+	private static function status_label( $status ) {
+		$object = get_post_status_object( $status );
+		return $object ? $object->label : $status;
 	}
 
 	/**

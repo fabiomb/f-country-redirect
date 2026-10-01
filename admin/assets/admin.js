@@ -204,6 +204,7 @@
 				( FCRAdmin.ajaxUrl.indexOf( '?' ) === -1 ? '?' : '&' ) +
 				'action=fcr_search_pages&nonce=' + encodeURIComponent( FCRAdmin.pagesNonce ) +
 				'&post_type=' + encodeURIComponent( p.picker.getAttribute( 'data-post-type' ) || 'page' ) +
+				'&context=' + encodeURIComponent( p.picker.getAttribute( 'data-context' ) || 'source' ) +
 				'&q=' + encodeURIComponent( p.input.value.trim() );
 			fetch( url, { credentials: 'same-origin' } )
 				.then( function ( r ) {
