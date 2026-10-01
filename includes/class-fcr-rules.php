@@ -138,6 +138,20 @@ class FCR_Rules {
 			}
 
 			foreach ( $codes as $code ) {
+				if ( FCR_Countries::is_region_token( $code ) ) {
+					// Regions (@EU, @LATAM…) may overlap with countries or other regions: an
+					// explicit country wins, then the first group with a matching region.
+					if ( ! FCR_Countries::is_valid_region( $code ) ) {
+						/* translators: 1: invalid token, 2: list of valid tokens. */
+						$errors[] = sprintf( __( '%1$s no es una región conocida. Usá %2$s.', 'f-country-redirect' ), $code, implode( ', ', array_keys( FCR_Countries::region_tokens() ) ) );
+					} elseif ( isset( $seen[ $code ] ) ) {
+						/* translators: 1: region token, 2: first group number, 3: second group number. */
+						$errors[] = sprintf( __( '%1$s está en más de un grupo (grupos %2$d y %3$d). Cada región puede estar en un solo grupo.', 'f-country-redirect' ), $code, $seen[ $code ], $number );
+					} else {
+						$seen[ $code ] = $number;
+					}
+					continue;
+				}
 				if ( ! FCR_Countries::is_valid( $code ) ) {
 					$suggestion = FCR_Countries::suggestion( $code );
 					$errors[]   = $suggestion
@@ -287,7 +301,11 @@ class FCR_Rules {
 		foreach ( $effective as $item ) {
 			foreach ( (array) ( isset( $item['countries'] ) ? $item['countries'] : array() ) as $group ) {
 				foreach ( (array) ( isset( $group['codes'] ) ? $group['codes'] : array() ) as $code ) {
-					$countries[ strtoupper( (string) $code ) ] = true;
+					// Regions are expanded so cycles are checked for each of their countries.
+					$list = FCR_Countries::is_region_token( $code ) ? FCR_Countries::region_codes( $code ) : array( $code );
+					foreach ( $list as $country ) {
+						$countries[ strtoupper( (string) $country ) ] = true;
+					}
 				}
 			}
 		}
@@ -331,17 +349,47 @@ class FCR_Rules {
 	 * @return int
 	 */
 	private static function page_destination( array $rule, $country ) {
-		$dest = isset( $rule['default_destination'] ) ? (string) $rule['default_destination'] : '';
-		if ( '*' !== $country ) {
-			foreach ( (array) ( isset( $rule['countries'] ) ? $rule['countries'] : array() ) as $group ) {
-				if ( in_array( $country, array_map( 'strtoupper', (array) ( isset( $group['codes'] ) ? $group['codes'] : array() ) ), true ) ) {
-					$dest = isset( $group['destination'] ) ? (string) $group['destination'] : '';
-					break;
-				}
-			}
+		$dest  = isset( $rule['default_destination'] ) ? (string) $rule['default_destination'] : '';
+		$group = '*' !== $country ? self::match_group( $rule, $country ) : null;
+		if ( null !== $group ) {
+			$dest = isset( $group['destination'] ) ? (string) $group['destination'] : '';
 		}
 		$dest = trim( $dest );
 		return ( '' !== $dest && ctype_digit( $dest ) ) ? (int) $dest : 0;
+	}
+
+	/**
+	 * Group of a rule that applies to a country.
+	 *
+	 * Precedence: a group listing the country explicitly (in any position) wins over
+	 * region groups (@EU, @LATAM…); among region groups the first matching one wins.
+	 *
+	 * @param array       $rule    Rule.
+	 * @param string|null $country ISO code.
+	 * @return array|null Group, or null when none applies (use the default destination).
+	 */
+	public static function match_group( array $rule, $country ) {
+		$country = strtoupper( trim( (string) $country ) );
+		if ( '' === $country || empty( $rule['countries'] ) || ! is_array( $rule['countries'] ) ) {
+			return null;
+		}
+
+		$region_match = null;
+		foreach ( $rule['countries'] as $group ) {
+			if ( empty( $group['codes'] ) || ! is_array( $group['codes'] ) ) {
+				continue;
+			}
+			foreach ( $group['codes'] as $code ) {
+				$code = strtoupper( trim( (string) $code ) );
+				if ( $code === $country ) {
+					return $group; // Explicit country: always wins.
+				}
+				if ( null === $region_match && FCR_Countries::is_region_token( $code ) && FCR_Countries::in_region( $country, $code ) ) {
+					$region_match = $group;
+				}
+			}
+		}
+		return $region_match;
 	}
 
 	/**

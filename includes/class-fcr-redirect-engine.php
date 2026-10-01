@@ -82,17 +82,10 @@ class FCR_Redirect_Engine {
 	 * @return string|null
 	 */
 	private static function match_destination( array $rule, $country ) {
-		if ( $country && ! empty( $rule['countries'] ) && is_array( $rule['countries'] ) ) {
-			$country = strtoupper( $country );
-			foreach ( $rule['countries'] as $group ) {
-				if ( empty( $group['codes'] ) || ! is_array( $group['codes'] ) ) {
-					continue;
-				}
-				$codes = array_map( 'strtoupper', $group['codes'] );
-				if ( in_array( $country, $codes, true ) ) {
-					return isset( $group['destination'] ) ? (string) $group['destination'] : null;
-				}
-			}
+		// Explicit countries beat region groups (@EU, @LATAM…), see FCR_Rules::match_group().
+		$group = $country ? FCR_Rules::match_group( $rule, $country ) : null;
+		if ( null !== $group ) {
+			return isset( $group['destination'] ) ? (string) $group['destination'] : null;
 		}
 
 		return isset( $rule['default_destination'] ) ? (string) $rule['default_destination'] : null;

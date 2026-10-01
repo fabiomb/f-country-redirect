@@ -217,3 +217,12 @@
 	color: #d63638;
 	font-weight: 600;
 }
+
+.fcr-regions {
+	margin-top: 6px;
+}
+
+.fcr-regions ul {
+	margin: 6px 0 0 18px;
+	list-style: disc;
+}

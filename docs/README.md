@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.9.0
+- **Versión:** 1.10.0
 - **Licencia:** MIT
 
 ---
@@ -112,7 +112,25 @@ Cada regla define el comportamiento de una **página origen**:
 - **Activa:** habilita o deshabilita la regla.
 - **Página origen:** cuando un visitante la abre, se evalúa la redirección.
 - **Destino por defecto:** para cualquier país sin destino específico (dejalo vacío para no redirigir por defecto).
-- **Destinos por país:** grupos de códigos ISO de 2 letras (`US, CA, MX`) que apuntan a un destino.
+- **Destinos por país:** grupos de códigos ISO de 2 letras (`US, CA, MX`) y/o **regiones** (`@EU`, `@LATAM`…) que apuntan a un destino.
+
+**Regiones:** en un grupo podés usar, además de países:
+
+| Token | Región |
+| --- | --- |
+| `@EU` | Europa (incluye Rusia, Ucrania, los Balcanes y Chipre) |
+| `@SA` | Sudamérica |
+| `@NA` | Norteamérica, Centroamérica y el Caribe |
+| `@AF` | África |
+| `@AS` | Asia (incluye Turquía, el Cáucaso y Medio Oriente) |
+| `@OC` | Oceanía |
+| `@AN` | Antártida |
+| `@EU27` | Unión Europea: AT, BE, BG, CY, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IE, IT, LT, LU, LV, MT, NL, PL, PT, RO, SE, SI, SK |
+| `@LATAM` | Latinoamérica (países de habla hispana y portuguesa de América, incluido el Caribe hispano): AR, BO, BR, CL, CO, CR, CU, DO, EC, GT, HN, MX, NI, PA, PE, PR, PY, SV, UY, VE |
+
+- La pertenencia a cada continente es una **tabla fija** del plugin (`FCR_Countries`, convención de GeoNames), no depende del registro de la base: funciona igual con la API, las bases locales y el país provisto por el servidor / CDN.
+- **Precedencia:** un país escrito **explícitamente** en cualquier grupo gana sobre las regiones (por ejemplo `@EU` → A y `ES` → B: España va a B aunque el grupo de `@EU` esté antes). Entre grupos con regiones gana el **primero** de la lista que contenga al país (por ejemplo `@EU` antes que `@EU27`). Si ninguno aplica, se usa el destino por defecto.
+- **Validación:** un token desconocido (`@XX`) es un error, y la misma región o el mismo país escrito en dos grupos también; un país que además está dentro de una región de otro grupo es válido (gana el explícito). La detección de ciclos expande las regiones a sus países.
 
 Un **destino** puede ser:
 - un **ID de página** de WordPress (ej. `42`), o

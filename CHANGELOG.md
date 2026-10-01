@@ -5,6 +5,19 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.10.0] - 2026-10-01
+
+### Agregado
+
+- Grupos por continente o región: además de códigos de país, un grupo acepta `@EU`, `@SA`, `@NA`, `@AF`, `@AS`, `@OC`, `@AN` (continentes) y las regiones predefinidas `@EU27` (los 27 países de la Unión Europea) y `@LATAM` (países de habla hispana y portuguesa de América, incluido el Caribe hispano), con las listas documentadas ([#19](https://github.com/fabiomb/f-country-redirect/issues/19)).
+- Tabla fija país → continente en `FCR_Countries` (convención de GeoNames: Chipre en Europa, Turquía y el Cáucaso en Asia, Centroamérica y el Caribe en Norteamérica), así las regiones funcionan con todas las fuentes, incluidas la API y el país provisto por el servidor ([#19](https://github.com/fabiomb/f-country-redirect/issues/19)).
+- `FCR_Rules::match_group()`: un país explícito en cualquier grupo gana sobre las regiones; entre regiones gana el primer grupo que coincide. El motor de redirección y la detección de ciclos usan la misma lógica ([#19](https://github.com/fabiomb/f-country-redirect/issues/19)).
+- Ayuda en la pantalla Reglas con las regiones disponibles y sus países ([#19](https://github.com/fabiomb/f-country-redirect/issues/19)).
+
+### Cambiado
+
+- Validación: un token de región desconocido o la misma región en dos grupos son errores; un país que también está dentro de una región de otro grupo es válido. La detección de ciclos expande las regiones a sus países ([#19](https://github.com/fabiomb/f-country-redirect/issues/19)).
+
 ## [1.9.0] - 2026-10-01
 
 ### Agregado

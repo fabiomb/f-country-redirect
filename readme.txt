@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.9.0
+Stable tag: 1.10.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -44,8 +44,7 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.9.0 =
-* Nueva pantalla Diagnostico: tu conexion (IP, cabeceras, pais), probar una IP o un pais contra todas las reglas sin usar la cache, estado general.
-* Estadisticas opcionales de redirecciones por regla, pais y dia (sin IPs).
+= 1.10.0 =
+* Grupos por continente o region: @EU, @SA, @NA, @AF, @AS, @OC, @AN, @EU27 y @LATAM. Un pais explicito tiene prioridad sobre una region.
 
 Historial completo en CHANGELOG.md.

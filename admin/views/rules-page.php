@@ -166,7 +166,7 @@ endif;
 							$codes_str = ! empty( $group['codes'] ) ? implode( ', ', $group['codes'] ) : '';
 							?>
 							<div class="fcr-country-row">
-								<input type="text" name="fcr_codes[]" value="<?php echo esc_attr( $codes_str ); ?>" placeholder="<?php esc_attr_e( 'US, CA, MX', 'f-country-redirect' ); ?>" class="fcr-codes" />
+								<input type="text" name="fcr_codes[]" value="<?php echo esc_attr( $codes_str ); ?>" placeholder="<?php esc_attr_e( 'US, CA, MX o @EU', 'f-country-redirect' ); ?>" class="fcr-codes" />
 								<span class="dashicons dashicons-arrow-right-alt2"></span>
 								<?php
 								$fcr_g      = isset( $group['destination'] ) ? trim( (string) $group['destination'] ) : '';
@@ -180,6 +180,15 @@ endif;
 					</div>
 					<button type="button" class="button" id="fcr-add-row"><?php esc_html_e( '+ Agregar grupo de países', 'f-country-redirect' ); ?></button>
 					<p class="description"><?php esc_html_e( 'Códigos ISO 3166-1 de 2 letras separados por coma (por ejemplo GB para el Reino Unido). Cada país puede estar en un solo grupo. Cada grupo apunta a una página del sitio o una URL; si apunta a la misma página origen, esos países permanecen en ella.', 'f-country-redirect' ); ?></p>
+					<p class="description"><?php esc_html_e( 'También podés usar regiones: un país escrito explícitamente en cualquier grupo tiene prioridad sobre una región; entre regiones gana el primer grupo de la lista.', 'f-country-redirect' ); ?></p>
+					<details class="fcr-regions">
+						<summary><?php esc_html_e( 'Regiones disponibles', 'f-country-redirect' ); ?></summary>
+						<ul>
+							<?php foreach ( FCR_Countries::region_tokens() as $fcr_token => $fcr_region ) : ?>
+								<li><code><?php echo esc_html( $fcr_token ); ?></code> <?php echo esc_html( $fcr_region ); ?><?php echo in_array( $fcr_token, array( '@EU27', '@LATAM' ), true ) ? ': ' . esc_html( implode( ', ', FCR_Countries::region_codes( $fcr_token ) ) ) : ''; ?></li>
+							<?php endforeach; ?>
+						</ul>
+					</details>
 				</td>
 			</tr>
 		</table>
@@ -192,7 +201,7 @@ endif;
 
 	<template id="fcr-row-template">
 		<div class="fcr-country-row">
-			<input type="text" name="fcr_codes[]" value="" placeholder="US, CA, MX" class="fcr-codes" />
+			<input type="text" name="fcr_codes[]" value="" placeholder="<?php esc_attr_e( 'US, CA, MX o @EU', 'f-country-redirect' ); ?>" class="fcr-codes" />
 			<span class="dashicons dashicons-arrow-right-alt2"></span>
 			<?php fcr_dest_fields( 'fcr_page[]', 'fcr_url[]', 0, '' ); ?>
 			<button type="button" class="button fcr-remove-row">&times;</button>

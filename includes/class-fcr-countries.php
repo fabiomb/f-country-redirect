@@ -285,6 +285,118 @@ class FCR_Countries {
 	}
 
 	/**
+	 * Countries per continent (static, GeoNames convention), so region groups work with
+	 * every provider (API, local databases, server header) without the DB record.
+	 * Notes: Cyprus counts as Europe, Turkey / Caucasus as Asia, Russia as Europe,
+	 * Central America and the Caribbean as North America.
+	 *
+	 * @var string[] Continent code => space-separated country codes.
+	 */
+	private static $continents = array(
+		'AF' => 'AO BF BI BJ BW CD CF CG CI CM CV DJ DZ EG EH ER ET GA GH GM GN GQ GW KE KM LR LS LY MA MG ML MR MU MW MZ NA NE NG RE RW SC SD SH SL SN SO SS ST SZ TD TG TN TZ UG YT ZA ZM ZW',
+		'AN' => 'AQ BV GS HM TF',
+		'AS' => 'AE AF AM AZ BD BH BN BT CC CN CX GE HK ID IL IN IO IQ IR JO JP KG KH KP KR KW KZ LA LB LK MM MN MO MV MY NP OM PH PK PS QA SA SG SY TH TJ TL TM TR TW UZ VN YE',
+		'EU' => 'AD AL AT AX BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GG GI GR HR HU IE IM IS IT JE LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SJ SK SM UA VA XK',
+		'NA' => 'AG AI AW BB BL BM BQ BS BZ CA CR CU CW DM DO GD GL GP GT HN HT JM KN KY LC MF MQ MS MX NI PA PM PR SV SX TC TT US VC VG VI',
+		'OC' => 'AS AU CK FJ FM GU KI MH MP NC NF NR NU NZ PF PG PN PW SB TK TO TV UM VU WF WS',
+		'SA' => 'AR BO BR CL CO EC FK GF GY PE PY SR UY VE',
+	);
+
+	/**
+	 * Predefined regions that are not continents.
+	 *
+	 * @var string[] Token (without @) => space-separated country codes.
+	 */
+	private static $regions = array(
+		// European Union member states (27 since 2020).
+		'EU27'  => 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK',
+		// Latin America: Spanish- and Portuguese-speaking countries of the Americas, incl. the
+		// Spanish-speaking Caribbean (Cuba, Dominican Republic, Puerto Rico).
+		'LATAM' => 'AR BO BR CL CO CR CU DO EC GT HN MX NI PA PE PR PY SV UY VE',
+	);
+
+	/**
+	 * Region tokens usable in rule groups (with @) => Spanish label.
+	 *
+	 * @return array
+	 */
+	public static function region_tokens() {
+		return array(
+			'@EU'    => __( 'Europa', 'f-country-redirect' ),
+			'@SA'    => __( 'Sudamérica', 'f-country-redirect' ),
+			'@NA'    => __( 'Norteamérica, Centroamérica y Caribe', 'f-country-redirect' ),
+			'@AF'    => __( 'África', 'f-country-redirect' ),
+			'@AS'    => __( 'Asia', 'f-country-redirect' ),
+			'@OC'    => __( 'Oceanía', 'f-country-redirect' ),
+			'@AN'    => __( 'Antártida', 'f-country-redirect' ),
+			'@EU27'  => __( 'Unión Europea (27 países)', 'f-country-redirect' ),
+			'@LATAM' => __( 'Latinoamérica', 'f-country-redirect' ),
+		);
+	}
+
+	/**
+	 * Whether a token is a region (starts with @, any case).
+	 *
+	 * @param string $token Token.
+	 * @return bool
+	 */
+	public static function is_region_token( $token ) {
+		return 0 === strpos( trim( (string) $token ), '@' );
+	}
+
+	/**
+	 * Whether a region token is known.
+	 *
+	 * @param string $token Token with @ (any case).
+	 * @return bool
+	 */
+	public static function is_valid_region( $token ) {
+		return array_key_exists( strtoupper( trim( (string) $token ) ), self::region_tokens() );
+	}
+
+	/**
+	 * Country codes of a region token (empty for unknown tokens).
+	 *
+	 * @param string $token Token with @ (any case).
+	 * @return string[]
+	 */
+	public static function region_codes( $token ) {
+		$key = substr( strtoupper( trim( (string) $token ) ), 1 );
+		if ( isset( self::$regions[ $key ] ) ) {
+			return explode( ' ', self::$regions[ $key ] );
+		}
+		return isset( self::$continents[ $key ] ) ? explode( ' ', self::$continents[ $key ] ) : array();
+	}
+
+	/**
+	 * Whether a country belongs to a region token.
+	 *
+	 * @param string $country Country code.
+	 * @param string $token   Region token with @.
+	 * @return bool
+	 */
+	public static function in_region( $country, $token ) {
+		$country = strtoupper( trim( (string) $country ) );
+		return 2 === strlen( $country ) && in_array( $country, self::region_codes( $token ), true );
+	}
+
+	/**
+	 * Continent code of a country (AF, AN, AS, EU, NA, OC, SA) or null.
+	 *
+	 * @param string $country Country code.
+	 * @return string|null
+	 */
+	public static function continent( $country ) {
+		$country = strtoupper( trim( (string) $country ) );
+		foreach ( self::$continents as $continent => $codes ) {
+			if ( 2 === strlen( $country ) && in_array( $country, explode( ' ', $codes ), true ) ) {
+				return $continent;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Whether a code is a known country code.
 	 *
 	 * @param string $code Two-letter code (any case).
