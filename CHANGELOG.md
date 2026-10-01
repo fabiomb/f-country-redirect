@@ -5,6 +5,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.10] - 2026-10-01
+
+### Corregido
+
+- Las reglas se validan al guardar en lugar de descartar en silencio los códigos o grupos inválidos. Errores que impiden guardar (el formulario vuelve con los valores cargados): falta la página origen, códigos de país que no son ISO 3166-1 (con sugerencias como `UK` → `GB` y `EL` → `GR`), grupos con países sin destino o con destino sin países, y el mismo país en dos grupos ([#10](https://github.com/fabiomb/f-country-redirect/issues/10)).
+
+### Agregado
+
+- Avisos al guardar: otra regla activa con la misma página origen (indica cuál se aplica) y posibles ciclos de redirección entre reglas con destinos internos, por país. Un destino igual a la página origen sigue siendo válido y significa “permanecer” ([#10](https://github.com/fabiomb/f-country-redirect/issues/10)).
+- Clase `FCR_Countries` con la lista ISO 3166-1 alfa-2 completa (nombres en español, más `XK` para Kosovo), validación y sugerencias ([#10](https://github.com/fabiomb/f-country-redirect/issues/10)).
+
 ## [1.1.9] - 2026-10-01
 
 ### Corregido

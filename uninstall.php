@@ -26,7 +26,7 @@ $wpdb->query( "DROP TABLE IF EXISTS {$table}" );
 
 // Remove cached IP->country transients.
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_fcr_geo_%' OR option_name LIKE '_transient_timeout_fcr_geo_%'" );
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_fcr_geo_%' OR option_name LIKE '_transient_timeout_fcr_geo_%' OR option_name LIKE '_transient_fcr_rule_%' OR option_name LIKE '_transient_timeout_fcr_rule_%'" );
 
 // Remove downloaded working files (including dotfiles such as .htaccess, which glob('*') skips).
 $dir    = '';

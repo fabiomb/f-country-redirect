@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.1.9
+- **Versión:** 1.1.10
 - **Licencia:** MIT
 
 ---
@@ -100,6 +100,13 @@ Un **destino** puede ser:
 - un **ID de página** de WordPress (ej. `42`), o
 - una **URL completa** (ej. `https://tienda.midominio.com/us`).
 
+**Permanecer en la página:** si el destino (por defecto o de un grupo) es la **misma página origen**, el visitante se queda en ella. Sirve para que ciertos países no sean redirigidos (por ejemplo: destino por defecto = la propia página y solo `AR` → otra página).
+
+**Validación al guardar:**
+
+- **Errores** (la regla no se guarda y el formulario vuelve con lo que cargaste): falta la página origen; códigos que no son ISO 3166-1 válidos (con sugerencia para errores comunes, por ejemplo `UK` → `GB`, `EL` → `GR`; se acepta `XK` para Kosovo); grupo con países pero sin destino; grupo con destino pero sin países; el mismo país en dos grupos de la misma regla.
+- **Avisos** (la regla se guarda): otra regla activa usa la misma página origen (solo se aplica la primera de la lista); posible **ciclo de redirección** entre reglas con destinos a páginas del sitio (A → B → A, o cadenas más largas), indicando para qué países ocurre. Las auto-referencias (permanecer) no cuentan como ciclo; los destinos con URL no se siguen.
+
 ## 3. Cómo funciona
 
 ```
@@ -156,7 +163,8 @@ f-country-redirect/
 ├─ includes/
 │  ├─ class-fcr-plugin.php           Orquestador (singleton)
 │  ├─ class-fcr-settings.php         Ajustes y defaults
-│  ├─ class-fcr-rules.php            Repositorio de reglas
+│  ├─ class-fcr-rules.php            Repositorio y validación de reglas
+│  ├─ class-fcr-countries.php        Lista ISO 3166-1 (nombres en español) y validación de códigos
 │  ├─ class-fcr-geolocation.php      Detección de IP, factory de provider, caché
 │  ├─ class-fcr-redirect-engine.php  Decisión de destino + anti-loop
 │  ├─ class-fcr-mmdb-reader.php      Lector MMDB puro en PHP (lee el archivo en disco)

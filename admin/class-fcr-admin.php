@@ -171,21 +171,15 @@ class FCR_Admin {
 				isset( $urls[ $index ] ) ? $urls[ $index ] : '',
 				isset( $pages[ $index ] ) ? $pages[ $index ] : 0
 			);
-			$list = array_filter(
-				array_map(
-					static function ( $code ) {
-						$code = strtoupper( trim( $code ) );
-						return preg_match( '/^[A-Z]{2}$/', $code ) ? $code : '';
-					},
-					explode( ',', sanitize_text_field( $raw_codes ) )
-				)
-			);
-			if ( $list && '' !== $dest ) {
-				$countries[] = array(
-					'codes'       => array_values( array_unique( $list ) ),
-					'destination' => $dest,
-				);
+			// Keep every token (even invalid ones) so validation can report them.
+			$list = preg_split( '/[\s,;]+/', strtoupper( sanitize_text_field( $raw_codes ) ), -1, PREG_SPLIT_NO_EMPTY );
+			if ( ! $list && '' === $dest ) {
+				continue; // Empty row.
 			}
+			$countries[] = array(
+				'codes'       => array_values( array_unique( $list ) ),
+				'destination' => $dest,
+			);
 		}
 
 		$rule = array(
@@ -200,8 +194,43 @@ class FCR_Admin {
 			'countries'           => $countries,
 		);
 
+		$result = FCR_Rules::validate( $rule, FCR_Rules::all(), array( __CLASS__, 'page_label' ) );
+		$user   = get_current_user_id();
+
+		if ( $result['errors'] ) {
+			// Post/Redirect/Get: keep the submitted values and errors for the re-rendered form.
+			set_transient(
+				'fcr_rule_form_' . $user,
+				array(
+					'rule'   => $rule,
+					'errors' => $result['errors'],
+				),
+				5 * MINUTE_IN_SECONDS
+			);
+			$args = array( 'fcr_notice' => 'invalid' );
+			if ( '' !== $id ) {
+				$args['edit'] = $id;
+			}
+			wp_safe_redirect( add_query_arg( $args, admin_url( 'admin.php?page=fcr-rules' ) ) );
+			exit;
+		}
+
 		FCR_Rules::save( $rule );
+		if ( $result['warnings'] ) {
+			set_transient( 'fcr_rule_warnings_' . $user, $result['warnings'], 5 * MINUTE_IN_SECONDS );
+		}
 		$this->redirect_with_notice( 'fcr-rules', 'saved' );
+	}
+
+	/**
+	 * Label for a page in validation messages: "Title (#id)".
+	 *
+	 * @param int $page_id Page id.
+	 * @return string
+	 */
+	public static function page_label( $page_id ) {
+		$title = get_the_title( (int) $page_id );
+		return '' !== $title ? sprintf( '%s (#%d)', $title, (int) $page_id ) : '#' . (int) $page_id;
 	}
 
 	/**

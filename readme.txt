@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.1.9
+Stable tag: 1.1.10
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -43,7 +43,8 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.1.9 =
-* Corregido: con la portada en "ultimas entradas", la home ya no aplica la regla de la pagina guardada en page_on_front.
+= 1.1.10 =
+* Corregido: validacion de reglas al guardar (pagina origen, codigos ISO con sugerencias, grupos incompletos o repetidos) sin perder lo cargado.
+* Agregado: avisos de pagina origen repetida y de ciclos de redireccion entre reglas.
 
 Historial completo en CHANGELOG.md.

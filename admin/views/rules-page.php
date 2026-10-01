@@ -11,16 +11,34 @@ $fcr_rules   = FCR_Rules::all();
 $fcr_edit_id = isset( $_GET['edit'] ) ? sanitize_text_field( wp_unslash( $_GET['edit'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 $fcr_editing = $fcr_edit_id ? FCR_Rules::get( $fcr_edit_id ) : null;
 
+$fcr_blank = array(
+	'id'                  => '',
+	'enabled'             => true,
+	'name'                => '',
+	'source_id'           => 0,
+	'default_destination' => '',
+	'countries'           => array(),
+);
 if ( ! $fcr_editing ) {
-	$fcr_editing = array(
-		'id'                  => '',
-		'enabled'             => true,
-		'name'                => '',
-		'source_id'           => 0,
-		'default_destination' => '',
-		'countries'           => array(),
-	);
+	$fcr_editing = $fcr_blank;
 }
+
+// Submitted values and errors from a rejected save (Post/Redirect/Get), shown once.
+$fcr_user     = get_current_user_id();
+$fcr_form     = get_transient( 'fcr_rule_form_' . $fcr_user );
+$fcr_errors   = array();
+$fcr_warnings = get_transient( 'fcr_rule_warnings_' . $fcr_user );
+if ( is_array( $fcr_form ) && isset( $fcr_form['rule'] ) && is_array( $fcr_form['rule'] ) ) {
+	$fcr_editing = wp_parse_args( $fcr_form['rule'], $fcr_blank );
+	$fcr_errors  = isset( $fcr_form['errors'] ) ? (array) $fcr_form['errors'] : array();
+}
+if ( false !== $fcr_form ) {
+	delete_transient( 'fcr_rule_form_' . $fcr_user );
+}
+if ( false !== $fcr_warnings ) {
+	delete_transient( 'fcr_rule_warnings_' . $fcr_user );
+}
+$fcr_warnings = is_array( $fcr_warnings ) ? $fcr_warnings : array();
 
 /**
  * Render a friendly label for a destination value.
@@ -74,6 +92,28 @@ endif;
 <div class="wrap fcr-wrap">
 	<h1><?php esc_html_e( 'F Country Redirect · Reglas', 'f-country-redirect' ); ?></h1>
 	<?php FCR_Admin::maybe_notice(); ?>
+
+	<?php if ( $fcr_errors ) : ?>
+		<div class="notice notice-error">
+			<p><strong><?php esc_html_e( 'La regla no se guardó. Corregí lo siguiente:', 'f-country-redirect' ); ?></strong></p>
+			<ul class="fcr-messages">
+				<?php foreach ( $fcr_errors as $fcr_message ) : ?>
+					<li><?php echo esc_html( $fcr_message ); ?></li>
+				<?php endforeach; ?>
+			</ul>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( $fcr_warnings ) : ?>
+		<div class="notice notice-warning">
+			<p><strong><?php esc_html_e( 'La regla se guardó, pero revisá esto:', 'f-country-redirect' ); ?></strong></p>
+			<ul class="fcr-messages">
+				<?php foreach ( $fcr_warnings as $fcr_message ) : ?>
+					<li><?php echo esc_html( $fcr_message ); ?></li>
+				<?php endforeach; ?>
+			</ul>
+		</div>
+	<?php endif; ?>
 
 	<?php if ( ! FCR_Settings::is_enabled() ) : ?>
 		<div class="notice notice-warning"><p>
@@ -130,6 +170,7 @@ endif;
 					fcr_dest_fields( 'default_page', 'default_url', $fcr_def_page, $fcr_def_url );
 					?>
 					<p class="description"><?php esc_html_e( 'Elegí una página del sitio o ingresá una URL. Si cargás una URL, tiene prioridad. Dejá ambos vacíos para no redirigir por defecto.', 'f-country-redirect' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Si elegís la misma página origen como destino, el visitante permanece en ella (no se redirige).', 'f-country-redirect' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -155,7 +196,7 @@ endif;
 						<?php endforeach; ?>
 					</div>
 					<button type="button" class="button" id="fcr-add-row"><?php esc_html_e( '+ Agregar grupo de países', 'f-country-redirect' ); ?></button>
-					<p class="description"><?php esc_html_e( 'Códigos ISO de 2 letras separados por coma. Cada grupo apunta a una página del sitio o una URL.', 'f-country-redirect' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Códigos ISO 3166-1 de 2 letras separados por coma (por ejemplo GB para el Reino Unido). Cada país puede estar en un solo grupo. Cada grupo apunta a una página del sitio o una URL; si apunta a la misma página origen, esos países permanecen en ella.', 'f-country-redirect' ); ?></p>
 				</td>
 			</tr>
 		</table>

@@ -101,6 +101,206 @@ class FCR_Rules {
 	}
 
 	/**
+	 * Validate a submitted rule against the stored ones.
+	 *
+	 * Errors block saving; warnings are informative. A destination equal to the
+	 * source page means "stay" and is always valid.
+	 *
+	 * @param array         $rule       Submitted rule (groups with 'codes' already split and uppercased).
+	 * @param array         $rules      Stored rules.
+	 * @param callable|null $page_label Optional callback ( int $page_id ) => string for messages.
+	 * @return array { errors: string[], warnings: string[] }
+	 */
+	public static function validate( array $rule, array $rules, $page_label = null ) {
+		$errors = array();
+		$label  = is_callable( $page_label ) ? $page_label : static function ( $page_id ) {
+			return '#' . (int) $page_id;
+		};
+
+		$source = isset( $rule['source_id'] ) ? (int) $rule['source_id'] : 0;
+		if ( $source <= 0 ) {
+			$errors[] = __( 'Elegí una página origen.', 'f-country-redirect' );
+		}
+
+		$seen   = array(); // Code => group number.
+		$groups = ( isset( $rule['countries'] ) && is_array( $rule['countries'] ) ) ? array_values( $rule['countries'] ) : array();
+		foreach ( $groups as $index => $group ) {
+			$number = $index + 1;
+			$codes  = isset( $group['codes'] ) ? array_values( array_unique( (array) $group['codes'] ) ) : array();
+			$dest   = isset( $group['destination'] ) ? trim( (string) $group['destination'] ) : '';
+
+			if ( $codes && '' === $dest ) {
+				/* translators: 1: group number, 2: country codes. */
+				$errors[] = sprintf( __( 'El grupo %1$d (%2$s) no tiene destino: elegí una página o ingresá una URL.', 'f-country-redirect' ), $number, implode( ', ', $codes ) );
+			} elseif ( ! $codes && '' !== $dest ) {
+				/* translators: %d: group number. */
+				$errors[] = sprintf( __( 'El grupo %d tiene destino pero ningún código de país.', 'f-country-redirect' ), $number );
+			}
+
+			foreach ( $codes as $code ) {
+				if ( ! FCR_Countries::is_valid( $code ) ) {
+					$suggestion = FCR_Countries::suggestion( $code );
+					$errors[]   = $suggestion
+						/* translators: 1: invalid code, 2: suggested ISO code. */
+						? sprintf( __( '%1$s no es un código ISO válido (¿quisiste decir %2$s?).', 'f-country-redirect' ), $code, $suggestion )
+						/* translators: %s: invalid code. */
+						: sprintf( __( '%s no es un código ISO válido.', 'f-country-redirect' ), $code );
+				} elseif ( isset( $seen[ $code ] ) ) {
+					/* translators: 1: country code, 2: first group number, 3: second group number. */
+					$errors[] = sprintf( __( '%1$s está en más de un grupo (grupos %2$d y %3$d). Cada país puede estar en un solo grupo.', 'f-country-redirect' ), $code, $seen[ $code ], $number );
+				} else {
+					$seen[ $code ] = $number;
+				}
+			}
+		}
+
+		$errors = array_values( array_unique( $errors ) );
+		return array(
+			'errors'   => $errors,
+			'warnings' => $errors ? array() : self::warnings( $rule, $rules, $label ),
+		);
+	}
+
+	/**
+	 * Non-blocking issues: shadowed source pages and redirect cycles between rules.
+	 *
+	 * @param array    $rule  Submitted (valid) rule.
+	 * @param array    $rules Stored rules.
+	 * @param callable $label Page label callback.
+	 * @return string[]
+	 */
+	private static function warnings( array $rule, array $rules, $label ) {
+		if ( empty( $rule['enabled'] ) ) {
+			return array(); // An inactive rule never applies.
+		}
+
+		// Rules as they would be stored: the submitted one replaces itself or goes last.
+		$merged     = array();
+		$rule_index = null;
+		foreach ( $rules as $stored ) {
+			if ( ! empty( $rule['id'] ) && isset( $stored['id'] ) && (string) $stored['id'] === (string) $rule['id'] ) {
+				$rule_index = count( $merged );
+				$merged[]   = $rule;
+			} else {
+				$merged[] = $stored;
+			}
+		}
+		if ( null === $rule_index ) {
+			$rule_index = count( $merged );
+			$merged[]   = $rule;
+		}
+
+		// Effective rule per source page: the first active one (see find_by_source()).
+		$effective = array();
+		$position  = null;
+		$others    = array();
+		$source    = (int) $rule['source_id'];
+		foreach ( $merged as $index => $item ) {
+			if ( empty( $item['enabled'] ) ) {
+				continue;
+			}
+			$item_source = (int) $item['source_id'];
+			if ( ! isset( $effective[ $item_source ] ) ) {
+				$effective[ $item_source ] = $item;
+			}
+			if ( $item_source === $source ) {
+				if ( $index === $rule_index ) {
+					$position = count( $others );
+				} else {
+					$others[] = '' !== trim( (string) ( isset( $item['name'] ) ? $item['name'] : '' ) ) ? $item['name'] : sprintf( '#%s', isset( $item['id'] ) ? $item['id'] : '' );
+				}
+			}
+		}
+
+		$warnings = array();
+		if ( $others ) {
+			$warnings[] = 0 === $position
+				/* translators: %s: names of the other rules. */
+				? sprintf( __( 'Otra regla activa usa la misma página origen (%s): solo se aplica esta, porque está primero; la otra no tiene efecto.', 'f-country-redirect' ), '«' . implode( '», «', $others ) . '»' )
+				/* translators: %s: name of the rule that applies. */
+				: sprintf( __( 'La regla activa «%s» ya usa esta página origen y se aplica primero: esta regla no va a tener efecto mientras esa siga activa.', 'f-country-redirect' ), $others[0] );
+			if ( 0 !== $position ) {
+				return $warnings; // Shadowed: its destinations cannot create cycles.
+			}
+		}
+
+		return array_merge( $warnings, self::cycle_warnings( $source, $effective, $label ) );
+	}
+
+	/**
+	 * Detect redirect cycles reachable from a source page, per visitor country.
+	 *
+	 * Only internal page destinations (ids) are followed; a destination equal to its
+	 * own source means "stay" and ends the chain.
+	 *
+	 * @param int      $source    Source page id.
+	 * @param array    $effective Effective rule per source page id.
+	 * @param callable $label     Page label callback.
+	 * @return string[]
+	 */
+	private static function cycle_warnings( $source, array $effective, $label ) {
+		$countries = array( '*' => true ); // '*' = any country without a specific group.
+		foreach ( $effective as $item ) {
+			foreach ( (array) ( isset( $item['countries'] ) ? $item['countries'] : array() ) as $group ) {
+				foreach ( (array) ( isset( $group['codes'] ) ? $group['codes'] : array() ) as $code ) {
+					$countries[ strtoupper( (string) $code ) ] = true;
+				}
+			}
+		}
+
+		$cycles = array(); // Path label => country codes.
+		foreach ( array_keys( $countries ) as $country ) {
+			$path = array( $source );
+			$page = $source;
+			while ( true ) {
+				$next = isset( $effective[ $page ] ) ? self::page_destination( $effective[ $page ], (string) $country ) : 0;
+				if ( $next <= 0 || $next === $page ) {
+					break;
+				}
+				$path[] = $next;
+				if ( in_array( $next, array_slice( $path, 0, -1 ), true ) ) {
+					$key              = implode( ' → ', array_map( $label, $path ) );
+					$cycles[ $key ][] = $country;
+					break;
+				}
+				$page = $next;
+			}
+		}
+
+		$warnings = array();
+		foreach ( $cycles as $path_label => $codes ) {
+			$named = array();
+			foreach ( $codes as $code ) {
+				$named[] = '*' === $code ? __( 'el resto de los países', 'f-country-redirect' ) : $code;
+			}
+			/* translators: 1: countries, 2: chain of pages. */
+			$warnings[] = sprintf( __( 'Posible ciclo de redirección para %1$s: %2$s. Esos visitantes quedarían rebotando entre páginas.', 'f-country-redirect' ), implode( ', ', $named ), $path_label );
+		}
+		return $warnings;
+	}
+
+	/**
+	 * Internal page id a rule sends a country to (0 for URLs or no redirect).
+	 *
+	 * @param array  $rule    Rule.
+	 * @param string $country ISO code or '*'.
+	 * @return int
+	 */
+	private static function page_destination( array $rule, $country ) {
+		$dest = isset( $rule['default_destination'] ) ? (string) $rule['default_destination'] : '';
+		if ( '*' !== $country ) {
+			foreach ( (array) ( isset( $rule['countries'] ) ? $rule['countries'] : array() ) as $group ) {
+				if ( in_array( $country, array_map( 'strtoupper', (array) ( isset( $group['codes'] ) ? $group['codes'] : array() ) ), true ) ) {
+					$dest = isset( $group['destination'] ) ? (string) $group['destination'] : '';
+					break;
+				}
+			}
+		}
+		$dest = trim( $dest );
+		return ( '' !== $dest && ctype_digit( $dest ) ) ? (int) $dest : 0;
+	}
+
+	/**
 	 * Find the first enabled rule whose source matches a page id.
 	 *
 	 * @param int $page_id Page/post id.
