@@ -21,6 +21,7 @@ class FCR_Admin {
 		add_action( 'admin_menu', array( $this, 'menu' ) );
 		add_action( 'admin_init', array( $this, 'handle_actions' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
+		add_action( 'admin_notices', array( $this, 'provider_error_notice' ) );
 		add_filter( 'plugin_action_links_' . FCR_BASENAME, array( $this, 'action_links' ) );
 
 		add_action( 'wp_ajax_fcr_db_update', array( $this, 'ajax_update' ) );
@@ -318,6 +319,56 @@ class FCR_Admin {
 	public function render_database() {
 		FCR_Local_Db::protect(); // Restore the web-access protection files if they were removed.
 		require FCR_PATH . 'admin/views/database-page.php';
+	}
+
+	/**
+	 * Warn about the last ipinfo API error, only on the plugin's own screens.
+	 *
+	 * @return void
+	 */
+	public function provider_error_notice() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || false === strpos( (string) $screen->id, 'fcr-' ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$text = self::provider_error_text();
+		if ( '' !== $text ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( $text ) . '</p></div>';
+		}
+	}
+
+	/**
+	 * Human readable summary of the last ipinfo API error (empty when there is none
+	 * or the API is not the active source).
+	 *
+	 * @return string
+	 */
+	public static function provider_error_text() {
+		if ( 'ipinfo_api' !== FCR_Settings::get( 'provider', 'ipinfo_api' ) ) {
+			return '';
+		}
+		$error = FCR_Provider_Ipinfo_Api::stored_error();
+		if ( ! $error ) {
+			return '';
+		}
+
+		$code = is_numeric( $error['code'] ) ? 'HTTP ' . (int) $error['code'] : (string) $error['code'];
+		$text = sprintf(
+			/* translators: 1: date and time, 2: HTTP status or error code. */
+			__( 'La API de ipinfo falló por última vez el %1$s (%2$s). Mientras falle, no se redirige por país.', 'f-country-redirect' ),
+			wp_date( get_option( 'date_format' ) . ' H:i', (int) $error['time'] ),
+			$code
+		);
+		$status = (int) $error['code'];
+		if ( 401 === $status || 403 === $status ) {
+			$text .= ' ' . __( 'Revisá el token de ipinfo.io en Ajustes.', 'f-country-redirect' );
+		} elseif ( 429 === $status ) {
+			$text .= ' ' . __( 'Se agotó la cuota de la API: esperá a que se renueve, ampliá tu plan o usá una base local.', 'f-country-redirect' );
+		}
+		if ( FCR_Provider_Ipinfo_Api::breaker_open() ) {
+			$text .= ' ' . __( 'Las consultas están pausadas unos minutos por errores repetidos.', 'f-country-redirect' );
+		}
+		return $text;
 	}
 
 	/**

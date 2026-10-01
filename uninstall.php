@@ -16,6 +16,9 @@ delete_option( 'fcr_last_import' );
 delete_option( 'fcr_db_source' );
 $fcr_db_filename = get_option( 'fcr_db_filename', '' );
 delete_option( 'fcr_db_filename' );
+delete_option( 'fcr_provider_error' );
+delete_transient( 'fcr_api_errors' );
+delete_transient( 'fcr_api_breaker' );
 
 $table = $wpdb->prefix . 'fcr_ip2location';
 // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery

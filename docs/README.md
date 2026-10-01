@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.1.6
+- **Versión:** 1.1.7
 - **Licencia:** MIT
 
 ---
@@ -58,6 +58,13 @@ Aplica cuando la **Fuente de datos** es `ipinfo.io (base local MMDB)` o `MaxMind
 > **MaxMind** se entrega como `.tar.gz` y requiere la extensión **Phar** de PHP para extraer el `.mmdb`. Ambas fuentes cubren **IPv4 e IPv6**.
 
 El modo **ipinfo.io (API)** no requiere descargar base: consulta en tiempo real. La base local conviene cuando querés **muchos más hits sin impactar el uso de API**.
+
+#### Errores de la API de ipinfo
+
+- Cada consulta tiene un timeout de **2 segundos** (filtrable con `fcr_ipinfo_timeout`).
+- Una respuesta `200` sin país (IP privada o desconocida) se cachea el tiempo normal. Un **error** (sin conexión, timeout o HTTP distinto de 200, por ejemplo `429` por cuota) se cachea solo **60 segundos** (o el TTL configurado si es menor), para reintentar pronto.
+- Tras **5 errores seguidos** se abre un *circuit breaker*: durante **5 minutos** no se llama a la API y no se redirige por país. Una consulta exitosa reinicia el contador.
+- El último error (código y mensaje, nunca el token) se guarda en la opción `fcr_provider_error` y se muestra en **Ajustes → Estado de la fuente** y como aviso en las pantallas del plugin, con una pista si es `401`/`403` (token) o `429` (cuota). Se borra solo con la siguiente consulta exitosa.
 
 #### Protección del archivo
 
@@ -158,7 +165,8 @@ f-country-redirect/
 │  ├─ class-fcr-rest.php             Endpoint REST /resolve
 │  └─ providers/
 │     ├─ interface-fcr-provider.php
-│     ├─ class-fcr-provider-ipinfo-api.php
+│     ├─ interface-fcr-provider-errors.php  Contrato opcional: last_error()
+│     ├─ class-fcr-provider-ipinfo-api.php  API con circuit breaker y registro de errores
 │     └─ class-fcr-provider-local.php  Lookup contra el archivo MMDB
 ├─ admin/                            UI de administración
 └─ public/assets/f-country-redirect.js  Cliente del modo caché

@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.1.6
+Stable tag: 1.1.7
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -43,7 +43,8 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.1.6 =
-* Corregido: al redirigir se conservan los parametros de la URL (utm_*, gclid...) en ambos modos. Nuevo ajuste "Conservar parametros de la URL", activado por defecto.
+= 1.1.7 =
+* Corregido: un error de la API de ipinfo (timeout, 429, etc.) ya no se cachea como "sin pais" durante todo el TTL; se cachea 60 segundos y se muestra en Ajustes y en las pantallas del plugin.
+* Rendimiento: timeout de 2 s y circuit breaker de 5 minutos tras 5 errores seguidos.
 
 Historial completo en CHANGELOG.md.

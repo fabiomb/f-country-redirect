@@ -138,4 +138,19 @@ $cr = FCR_Settings::all();
 	<hr />
 	<h2><?php esc_html_e( 'Estado de la fuente', 'f-country-redirect' ); ?></h2>
 	<p><strong><?php echo esc_html( FCR_Geolocation::provider()->status_message() ); ?></strong></p>
+	<?php
+	$fcr_api_error = FCR_Admin::provider_error_text();
+	if ( '' !== $fcr_api_error ) :
+		$fcr_api_stored = FCR_Provider_Ipinfo_Api::stored_error();
+		?>
+		<p class="fcr-provider-error"><?php echo esc_html( $fcr_api_error ); ?></p>
+		<?php if ( '' !== (string) $fcr_api_stored['message'] ) : ?>
+			<p class="description">
+				<?php
+				/* translators: %s: error detail returned by the API or the connection. */
+				echo esc_html( sprintf( __( 'Detalle: %s', 'f-country-redirect' ), $fcr_api_stored['message'] ) );
+				?>
+			</p>
+		<?php endif; ?>
+	<?php endif; ?>
 </div>

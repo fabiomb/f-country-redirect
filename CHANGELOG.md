@@ -5,6 +5,22 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.7] - 2026-10-01
+
+### Corregido
+
+- Los errores de la API de ipinfo (fallo de conexión, timeout o HTTP distinto de 200, por ejemplo `429`) ya no se cachean como “sin país” durante todo el TTL: se cachean como máximo 60 segundos. Una respuesta `200` sin país (IP privada o desconocida) sigue usando el TTL normal ([#7](https://github.com/fabiomb/f-country-redirect/issues/7)).
+
+### Rendimiento
+
+- Timeout de la API reducido de 5 a 2 segundos (filtrable con `fcr_ipinfo_timeout`) ([#7](https://github.com/fabiomb/f-country-redirect/issues/7)).
+- Circuit breaker: tras 5 errores consecutivos no se llama a la API durante 5 minutos; una consulta exitosa reinicia el contador ([#7](https://github.com/fabiomb/f-country-redirect/issues/7)).
+
+### Agregado
+
+- El último error de la API se guarda en la opción `fcr_provider_error` (código, mensaje sin token ni query string, fecha) y se muestra en “Estado de la fuente” y como aviso en las pantallas del plugin, con pistas para `401`/`403` (token) y `429` (cuota) ([#7](https://github.com/fabiomb/f-country-redirect/issues/7)).
+- Interfaz opcional `FCR_Provider_Error_Aware` (`last_error()`) para que una fuente distinga “sin país” de un error, sin romper la interfaz `FCR_Provider` ([#7](https://github.com/fabiomb/f-country-redirect/issues/7)).
+
 ## [1.1.6] - 2026-10-01
 
 ### Corregido

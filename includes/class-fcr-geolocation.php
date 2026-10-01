@@ -291,11 +291,14 @@ class FCR_Geolocation {
 			}
 		}
 
-		$country = self::provider()->lookup( $ip );
+		$provider = self::provider();
+		$country  = $provider->lookup( $ip );
+		$failed   = $provider instanceof FCR_Provider_Error_Aware && null !== $provider->last_error();
 
 		if ( $ttl > 0 ) {
-			// Cache negatives as empty string to avoid hammering the provider.
-			set_transient( $cache_key, null === $country ? '' : $country, $ttl );
+			// Cache negatives as empty string to avoid hammering the provider; a failed
+			// lookup (not a real "no country") is cached briefly so it is retried soon.
+			set_transient( $cache_key, null === $country ? '' : $country, $failed ? min( 60, $ttl ) : $ttl );
 		}
 
 		return $country;
