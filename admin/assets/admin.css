@@ -1,0 +1,70 @@
+.fcr-wrap .fcr-country-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 8px;
+	flex-wrap: wrap;
+}
+
+.fcr-wrap .fcr-country-row .fcr-codes {
+	width: 160px;
+}
+
+.fcr-wrap .fcr-dest-page {
+	max-width: 220px;
+}
+
+.fcr-wrap .fcr-dest-url {
+	width: 240px;
+}
+
+.fcr-wrap .fcr-country-row .dashicons {
+	color: #787c82;
+}
+
+.fcr-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 10px;
+	font-size: 11px;
+	line-height: 1.6;
+	color: #fff;
+}
+
+.fcr-badge.fcr-on {
+	background: #2271b1;
+}
+
+.fcr-badge.fcr-off {
+	background: #a7aaad;
+}
+
+.fcr-progress {
+	max-width: 480px;
+	margin-top: 12px;
+}
+
+.fcr-progress-bar {
+	background: #e2e4e7;
+	border-radius: 6px;
+	height: 18px;
+	overflow: hidden;
+}
+
+.fcr-progress-bar span {
+	display: block;
+	height: 100%;
+	width: 0;
+	background: #2271b1;
+	transition: width 0.3s ease;
+}
+
+.fcr-progress-text {
+	margin: 6px 0 0;
+	color: #50575e;
+}
+
+.fcr-notes li {
+	list-style: disc;
+	margin-left: 18px;
+}

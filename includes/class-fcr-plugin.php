@@ -1,0 +1,105 @@
+<?php
+/**
+ * Main plugin orchestrator.
+ *
+ * @package FCountryRedirect
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Wires the plugin components together.
+ */
+class FCR_Plugin {
+
+	/**
+	 * Singleton instance.
+	 *
+	 * @var FCR_Plugin|null
+	 */
+	private static $instance = null;
+
+	/**
+	 * Get the singleton instance.
+	 *
+	 * @return FCR_Plugin
+	 */
+	public static function instance() {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
+		return self::$instance;
+	}
+
+	/**
+	 * Constructor: boot components.
+	 */
+	private function __construct() {
+		add_action( 'init', array( $this, 'load_textdomain' ) );
+
+		( new FCR_Frontend() )->register();
+		( new FCR_Rest() )->register();
+
+		if ( is_admin() ) {
+			( new FCR_Admin() )->register();
+		}
+	}
+
+	/**
+	 * Load the translation files.
+	 *
+	 * @return void
+	 */
+	public function load_textdomain() {
+		load_plugin_textdomain( 'f-country-redirect', false, dirname( FCR_BASENAME ) . '/languages' );
+	}
+
+	/**
+	 * Activation hook: seed default settings.
+	 *
+	 * @return void
+	 */
+	public static function activate() {
+		if ( false === get_option( FCR_Settings::OPTION, false ) ) {
+			update_option( FCR_Settings::OPTION, FCR_Settings::defaults() );
+		}
+	}
+
+	/**
+	 * Deactivation hook.
+	 *
+	 * @return void
+	 */
+	public static function deactivate() {
+		// Intentionally keep data on deactivation; cleanup happens on uninstall.
+	}
+
+	/**
+	 * Resolve the id of the current front-end page.
+	 *
+	 * @return int
+	 */
+	public static function current_page_id() {
+		if ( is_front_page() ) {
+			$front = (int) get_option( 'page_on_front' );
+			if ( $front ) {
+				return $front;
+			}
+		}
+		$id = get_queried_object_id();
+		return (int) $id;
+	}
+
+	/**
+	 * Basic crawler detection based on the user agent.
+	 *
+	 * @return bool
+	 */
+	public static function is_bot() {
+		if ( empty( $_SERVER['HTTP_USER_AGENT'] ) ) {
+			return false;
+		}
+		$ua = sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) );
+		return (bool) preg_match( '/bot|crawl|slurp|spider|mediapartners|facebookexternalhit|embedly|quora|pinterest|bitlybot|whatsapp|telegrambot/i', $ua );
+	}
+}

@@ -1,0 +1,323 @@
+<?php
+/**
+ * Admin UI: menus, form handling and database AJAX endpoints.
+ *
+ * @package FCountryRedirect
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Registers admin screens and handles their actions.
+ */
+class FCR_Admin {
+
+	/**
+	 * Register hooks.
+	 *
+	 * @return void
+	 */
+	public function register() {
+		add_action( 'admin_menu', array( $this, 'menu' ) );
+		add_action( 'admin_init', array( $this, 'handle_actions' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
+		add_filter( 'plugin_action_links_' . FCR_BASENAME, array( $this, 'action_links' ) );
+
+		add_action( 'wp_ajax_fcr_db_update', array( $this, 'ajax_update' ) );
+		add_action( 'wp_ajax_fcr_db_clear', array( $this, 'ajax_clear' ) );
+	}
+
+	/**
+	 * Register menu and submenus.
+	 *
+	 * @return void
+	 */
+	public function menu() {
+		add_menu_page(
+			__( 'F Country Redirect', 'f-country-redirect' ),
+			__( 'F Country Redirect', 'f-country-redirect' ),
+			'manage_options',
+			'fcr-rules',
+			array( $this, 'render_rules' ),
+			'dashicons-admin-site-alt3',
+			58
+		);
+		add_submenu_page( 'fcr-rules', __( 'Reglas', 'f-country-redirect' ), __( 'Reglas', 'f-country-redirect' ), 'manage_options', 'fcr-rules', array( $this, 'render_rules' ) );
+		add_submenu_page( 'fcr-rules', __( 'Ajustes', 'f-country-redirect' ), __( 'Ajustes', 'f-country-redirect' ), 'manage_options', 'fcr-settings', array( $this, 'render_settings' ) );
+		add_submenu_page( 'fcr-rules', __( 'Base de datos', 'f-country-redirect' ), __( 'Base de datos', 'f-country-redirect' ), 'manage_options', 'fcr-database', array( $this, 'render_database' ) );
+	}
+
+	/**
+	 * Add a settings shortcut on the plugins list.
+	 *
+	 * @param array $links Existing links.
+	 * @return array
+	 */
+	public function action_links( $links ) {
+		$url = admin_url( 'admin.php?page=fcr-settings' );
+		array_unshift( $links, '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Ajustes', 'f-country-redirect' ) . '</a>' );
+		return $links;
+	}
+
+	/**
+	 * Enqueue admin assets on plugin screens only.
+	 *
+	 * @param string $hook Current admin page hook.
+	 * @return void
+	 */
+	public function assets( $hook ) {
+		if ( false === strpos( $hook, 'fcr-' ) ) {
+			return;
+		}
+		wp_enqueue_style( 'fcr-admin', FCR_URL . 'admin/assets/admin.css', array(), FCR_VERSION );
+		wp_enqueue_script( 'fcr-admin', FCR_URL . 'admin/assets/admin.js', array(), FCR_VERSION, true );
+		wp_localize_script(
+			'fcr-admin',
+			'FCRAdmin',
+			array(
+				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+				'nonce'   => wp_create_nonce( 'fcr_db' ),
+				'i18n'    => array(
+					'working' => __( 'Descargando e instalando base…', 'f-country-redirect' ),
+					'done'    => __( 'Listo.', 'f-country-redirect' ),
+					'error'   => __( 'Ocurrió un error.', 'f-country-redirect' ),
+					'confirm' => __( '¿Seguro que querés borrar la base local?', 'f-country-redirect' ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Route non-AJAX POST actions (settings and rules).
+	 *
+	 * @return void
+	 */
+	public function handle_actions() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		if ( empty( $_POST['fcr_action'] ) ) {
+			return;
+		}
+		$action = sanitize_key( wp_unslash( $_POST['fcr_action'] ) );
+
+		if ( 'save_settings' === $action ) {
+			$this->save_settings();
+		} elseif ( 'save_rule' === $action ) {
+			$this->save_rule();
+		} elseif ( 'delete_rule' === $action ) {
+			$this->delete_rule();
+		}
+	}
+
+	/**
+	 * Persist the settings form.
+	 *
+	 * @return void
+	 */
+	private function save_settings() {
+		check_admin_referer( 'fcr_settings' );
+
+		$provider = isset( $_POST['provider'] ) ? sanitize_key( wp_unslash( $_POST['provider'] ) ) : 'ipinfo_api';
+		if ( ! in_array( $provider, array( 'ipinfo_api', 'ipinfo_local', 'maxmind_local' ), true ) ) {
+			$provider = 'ipinfo_api';
+		}
+
+		$data = array(
+			'enabled'             => ! empty( $_POST['enabled'] ),
+			'provider'            => $provider,
+			'ipinfo_token'        => isset( $_POST['ipinfo_token'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_token'] ) ) : '',
+			'ipinfo_file'         => isset( $_POST['ipinfo_file'] ) ? sanitize_text_field( wp_unslash( $_POST['ipinfo_file'] ) ) : 'country_asn.mmdb',
+			'maxmind_license_key' => isset( $_POST['maxmind_license_key'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_license_key'] ) ) : '',
+			'maxmind_edition'     => isset( $_POST['maxmind_edition'] ) ? sanitize_text_field( wp_unslash( $_POST['maxmind_edition'] ) ) : 'GeoLite2-Country',
+			'cache_mode'          => isset( $_POST['cache_mode'] ) && 'client' === $_POST['cache_mode'] ? 'client' : 'server',
+			'cache_ttl'           => isset( $_POST['cache_ttl'] ) ? max( 0, absint( $_POST['cache_ttl'] ) ) : 3600,
+			'trust_proxy'         => ! empty( $_POST['trust_proxy'] ),
+			'skip_logged_in'      => ! empty( $_POST['skip_logged_in'] ),
+			'skip_bots'           => ! empty( $_POST['skip_bots'] ),
+			'redirect_status'     => isset( $_POST['redirect_status'] ) && '301' === (string) $_POST['redirect_status'] ? 301 : 302,
+			'test_mode'           => ! empty( $_POST['test_mode'] ),
+		);
+
+		FCR_Settings::update( $data );
+		$this->redirect_with_notice( 'fcr-settings', 'saved' );
+	}
+
+	/**
+	 * Persist a rule from the form.
+	 *
+	 * @return void
+	 */
+	private function save_rule() {
+		check_admin_referer( 'fcr_rule' );
+
+		$id     = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
+		$codes  = isset( $_POST['fcr_codes'] ) ? (array) wp_unslash( $_POST['fcr_codes'] ) : array();
+		$pages  = isset( $_POST['fcr_page'] ) ? (array) wp_unslash( $_POST['fcr_page'] ) : array();
+		$urls   = isset( $_POST['fcr_url'] ) ? (array) wp_unslash( $_POST['fcr_url'] ) : array();
+
+		$countries = array();
+		foreach ( $codes as $index => $raw_codes ) {
+			$dest = $this->resolve_destination(
+				isset( $urls[ $index ] ) ? $urls[ $index ] : '',
+				isset( $pages[ $index ] ) ? $pages[ $index ] : 0
+			);
+			$list = array_filter(
+				array_map(
+					static function ( $code ) {
+						$code = strtoupper( trim( $code ) );
+						return preg_match( '/^[A-Z]{2}$/', $code ) ? $code : '';
+					},
+					explode( ',', sanitize_text_field( $raw_codes ) )
+				)
+			);
+			if ( $list && '' !== $dest ) {
+				$countries[] = array(
+					'codes'       => array_values( array_unique( $list ) ),
+					'destination' => $dest,
+				);
+			}
+		}
+
+		$rule = array(
+			'id'                  => $id,
+			'enabled'             => ! empty( $_POST['enabled'] ),
+			'name'                => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
+			'source_id'           => isset( $_POST['source_id'] ) ? absint( $_POST['source_id'] ) : 0,
+			'default_destination' => $this->resolve_destination(
+				isset( $_POST['default_url'] ) ? wp_unslash( $_POST['default_url'] ) : '',
+				isset( $_POST['default_page'] ) ? $_POST['default_page'] : 0
+			),
+			'countries'           => $countries,
+		);
+
+		FCR_Rules::save( $rule );
+		$this->redirect_with_notice( 'fcr-rules', 'saved' );
+	}
+
+	/**
+	 * Resolve a destination from a URL field (wins when set) or a page id field.
+	 *
+	 * @param string $url_raw  Raw URL input.
+	 * @param mixed  $page_raw Raw page id input.
+	 * @return string Absolute URL, page id as string, or empty string.
+	 */
+	private function resolve_destination( $url_raw, $page_raw ) {
+		$url = trim( (string) $url_raw );
+		if ( '' !== $url ) {
+			$clean = esc_url_raw( $url );
+			return $clean ? $clean : '';
+		}
+		$page = (int) $page_raw;
+		return $page > 0 ? (string) $page : '';
+	}
+
+	/**
+	 * Delete a rule.
+	 *
+	 * @return void
+	 */
+	private function delete_rule() {
+		check_admin_referer( 'fcr_delete_rule' );
+		$id = isset( $_POST['rule_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rule_id'] ) ) : '';
+		if ( $id ) {
+			FCR_Rules::delete( $id );
+		}
+		$this->redirect_with_notice( 'fcr-rules', 'deleted' );
+	}
+
+	/**
+	 * Redirect back to an admin page with a notice flag.
+	 *
+	 * @param string $page   Menu slug.
+	 * @param string $notice Notice key.
+	 * @return void
+	 */
+	private function redirect_with_notice( $page, $notice ) {
+		wp_safe_redirect( add_query_arg( array( 'fcr_notice' => $notice ), admin_url( 'admin.php?page=' . $page ) ) );
+		exit;
+	}
+
+	/**
+	 * AJAX: download and install the local MMDB database.
+	 *
+	 * @return void
+	 */
+	public function ajax_update() {
+		$this->verify_ajax();
+		$result = FCR_Local_Db::update();
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+		wp_send_json_success( array( 'message' => __( 'Base local actualizada.', 'f-country-redirect' ) ) );
+	}
+
+	/**
+	 * AJAX: clear the local database.
+	 *
+	 * @return void
+	 */
+	public function ajax_clear() {
+		$this->verify_ajax();
+		FCR_Local_Db::delete();
+		wp_send_json_success( array( 'message' => __( 'Base local eliminada.', 'f-country-redirect' ) ) );
+	}
+
+	/**
+	 * Shared AJAX guard.
+	 *
+	 * @return void
+	 */
+	private function verify_ajax() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permiso denegado.', 'f-country-redirect' ) ), 403 );
+		}
+		check_ajax_referer( 'fcr_db', 'nonce' );
+	}
+
+	/**
+	 * Render the rules page.
+	 *
+	 * @return void
+	 */
+	public function render_rules() {
+		require FCR_PATH . 'admin/views/rules-page.php';
+	}
+
+	/**
+	 * Render the settings page.
+	 *
+	 * @return void
+	 */
+	public function render_settings() {
+		require FCR_PATH . 'admin/views/settings-page.php';
+	}
+
+	/**
+	 * Render the database page.
+	 *
+	 * @return void
+	 */
+	public function render_database() {
+		require FCR_PATH . 'admin/views/database-page.php';
+	}
+
+	/**
+	 * Print a notice based on the fcr_notice query flag.
+	 *
+	 * @return void
+	 */
+	public static function maybe_notice() {
+		if ( empty( $_GET['fcr_notice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+		$notice = sanitize_key( wp_unslash( $_GET['fcr_notice'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$map    = array(
+			'saved'   => __( 'Cambios guardados.', 'f-country-redirect' ),
+			'deleted' => __( 'Regla eliminada.', 'f-country-redirect' ),
+		);
+		if ( isset( $map[ $notice ] ) ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $map[ $notice ] ) . '</p></div>';
+		}
+	}
+}

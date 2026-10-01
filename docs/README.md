@@ -1,0 +1,140 @@
+# F Country Redirect
+
+Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
+
+- **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
+- **Versión:** 1.0.0
+- **Licencia:** MIT
+
+---
+
+## 1. Instalación
+
+1. La carpeta del plugin debe estar en `wp-content/plugins/f-country-redirect`.
+2. En el panel de WordPress, entrá en **Plugins** y activá **F Country Redirect**.
+3. Al activarse se cargan los ajustes por defecto (el plugin queda **desactivado** hasta que lo actives en Ajustes). No se crea ninguna tabla en la base de datos.
+
+## 2. Configuración
+
+Menú lateral **F Country Redirect**, con tres pestañas:
+
+### 2.1 Ajustes
+
+| Opción | Descripción |
+| --- | --- |
+| **Activación** | Interruptor general del redireccionamiento. |
+| **Fuente de datos** | `ipinfo.io (API)`, `ipinfo.io (base local MMDB)` o `MaxMind GeoLite2 (base local MMDB)`. |
+| **Token ipinfo.io** | Token de ipinfo. Sirve para el modo API **y** para descargar el MMDB de ipinfo. Se obtiene en `ipinfo.io/account`. |
+| **Archivo MMDB de ipinfo.io** | Archivo MMDB descargable. Por defecto `country.mmdb`; también se admite `ipinfo_lite.mmdb`. |
+| **MaxMind License Key** | License key gratuita de tu cuenta MaxMind (GeoLite2). Se obtiene en `account.maxmind.com`. |
+| **Edición MaxMind** | Edition ID a descargar. Por defecto `GeoLite2-Country`. |
+| **Modo de caché** | `Servidor` (redirección PHP) o `Cliente` (JS + REST, para plugins de caché). |
+| **Caché de IP → País** | Segundos que se cachea el resultado de una IP (reduce consultas). |
+| **Código de redirección** | `302` (temporal) o `301` (permanente). |
+| **Confiar en proxy** | Usa cabeceras `CF-Connecting-IP` / `X-Forwarded-For` (activá solo detrás de Cloudflare o proxy propio). |
+| **No redirigir a administradores** | Permite que los admins naveguen el sitio sin ser redirigidos. |
+| **No redirigir a bots** | Evita redirigir crawlers (SEO / previews). |
+| **Modo de prueba** | Permite simular el país con `?fcr_country=XX` en la URL (ver sección 3.1). |
+
+> **Seguridad:** activá "Confiar en proxy" únicamente si tu sitio está realmente detrás de un proxy confiable. De lo contrario, un visitante podría falsear su país mediante cabeceras HTTP.
+
+### 2.2 Base de datos (fuentes locales)
+
+Aplica cuando la **Fuente de datos** es `ipinfo.io (base local MMDB)` o `MaxMind GeoLite2 (base local MMDB)`.
+
+1. Cargá la credencial correspondiente en Ajustes (token de ipinfo o license key de MaxMind).
+2. En **Base de datos**, hacé clic en **Descargar base**.
+3. El plugin descarga el archivo (`.mmdb` de ipinfo o `.tar.gz` de MaxMind), lo prepara y lo **guarda en disco** (`wp-content/uploads/f-country-redirect/db.mmdb`). **No se importa nada a MySQL**: las consultas se hacen leyendo el archivo directamente.
+4. Podés ver la fuente activa, el tamaño y la fecha de compilación de la base, o **Borrar base local**.
+
+**Actualizar la base:** usá el botón **Actualizar base ahora** cuando quieras refrescar los datos (ipinfo y GeoLite2 se actualizan seguido). Vuelve a descargar y reemplaza el archivo anterior de forma atómica.
+
+> **Rendimiento:** usá archivos **solo de país** (`country.mmdb`, `GeoLite2-Country.mmdb`, ~5-10 MB). `ipinfo_lite.mmdb` incluye ASN y es bastante más grande.
+
+> **MaxMind** se entrega como `.tar.gz` y requiere la extensión **Phar** de PHP para extraer el `.mmdb`. Ambas fuentes cubren **IPv4 e IPv6**.
+
+El modo **ipinfo.io (API)** no requiere descargar base: consulta en tiempo real. La base local conviene cuando querés **muchos más hits sin impactar el uso de API**.
+
+### 2.3 Reglas
+
+Cada regla define el comportamiento de una **página origen**:
+
+- **Nombre:** etiqueta interna.
+- **Activa:** habilita o deshabilita la regla.
+- **Página origen:** cuando un visitante la abre, se evalúa la redirección.
+- **Destino por defecto:** para cualquier país sin destino específico (dejalo vacío para no redirigir por defecto).
+- **Destinos por país:** grupos de códigos ISO de 2 letras (`US, CA, MX`) que apuntan a un destino.
+
+Un **destino** puede ser:
+- un **ID de página** de WordPress (ej. `42`), o
+- una **URL completa** (ej. `https://tienda.midominio.com/us`).
+
+## 3. Cómo funciona
+
+```
+Visitante abre la página origen
+        │
+        ├─ Modo Servidor:  PHP resuelve país por IP → redirige (301/302)
+        │
+        └─ Modo Cliente:   JS llama al endpoint REST → si hay destino, redirige en el navegador
+```
+
+- El país se resuelve **siempre en el servidor** (por IP). El modo Cliente solo cambia *dónde* se dispara la redirección, para no romper la caché de página.
+- **Prevención de loops:** nunca se redirige una página hacia sí misma (comparación por ID y por ruta de URL).
+- **Endpoint REST:** `GET /wp-json/f-country-redirect/v1/resolve?page_id=ID` → `{ "redirect": "https://…" | null }` (respuesta no cacheable).
+
+### 3.1 Modo de prueba (simular el país)
+
+Para probar reglas sin depender de tu IP real:
+
+1. Activá **Modo de prueba** en **Ajustes**.
+2. Abrí una página origen agregando el parámetro `?fcr_country=XX` con el código ISO de 2 letras. Ejemplos:
+   - `https://midominio.com/landing/?fcr_country=US`
+   - `https://midominio.com/landing/?fcr_country=AR`
+3. El plugin actúa como si el visitante viniera de ese país: **ignora la IP** y también las exclusiones de admin/bots, así ves la redirección real.
+
+Funciona en ambos modos de caché: en modo Cliente, el parámetro se reenvía automáticamente al endpoint REST.
+
+> **Importante:** desactivá el Modo de prueba en producción. Mientras esté activo, cualquiera que conozca el parámetro puede forzar el país simulado.
+
+## 4. Compatibilidad con plugins de caché
+
+Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP puede quedar "congelada" en el HTML cacheado. Para evitarlo:
+
+1. En **Ajustes → Modo de caché**, elegí **Cliente (JavaScript + REST)**.
+2. El script se encola solo en las páginas que son origen de una regla y consulta el endpoint REST, que no se cachea.
+
+## 5. Fuentes de datos
+
+- **ipinfo.io:** https://ipinfo.io/ (API con token, y MMDB descargable `country.mmdb` / `ipinfo_lite.mmdb`).
+- **MaxMind GeoLite2:** https://www.maxmind.com/ (MMDB `GeoLite2-Country`, gratuito con cuenta y license key).
+
+> Las bases locales se leen **directamente del archivo MMDB en disco** mediante un lector MMDB puro en PHP (`FCR_Mmdb_Reader`). **No se importan a MySQL**, por lo que no inflan la base de datos de WordPress. Cubren IPv4 e IPv6.
+
+## 6. Desinstalación
+
+Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, el archivo MMDB descargado, los transients de caché y cualquier tabla heredada de versiones anteriores.
+
+## 7. Estructura del código
+
+```
+f-country-redirect/
+├─ f-country-redirect.php            Bootstrap y constantes
+├─ uninstall.php                     Limpieza al desinstalar
+├─ includes/
+│  ├─ class-fcr-plugin.php           Orquestador (singleton)
+│  ├─ class-fcr-settings.php         Ajustes y defaults
+│  ├─ class-fcr-rules.php            Repositorio de reglas
+│  ├─ class-fcr-geolocation.php      Detección de IP, factory de provider, caché
+│  ├─ class-fcr-redirect-engine.php  Decisión de destino + anti-loop
+│  ├─ class-fcr-mmdb-reader.php      Lector MMDB puro en PHP (lee el archivo en disco)
+│  ├─ class-fcr-local-db.php         Descarga/actualiza y consulta el archivo MMDB
+│  ├─ class-fcr-frontend.php         Redirección server-side y encolado modo cliente
+│  ├─ class-fcr-rest.php             Endpoint REST /resolve
+│  └─ providers/
+│     ├─ interface-fcr-provider.php
+│     ├─ class-fcr-provider-ipinfo-api.php
+│     └─ class-fcr-provider-local.php  Lookup contra el archivo MMDB
+├─ admin/                            UI de administración
+└─ public/assets/f-country-redirect.js  Cliente del modo caché
+```

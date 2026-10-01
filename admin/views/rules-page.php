@@ -1,0 +1,222 @@
+<?php
+/**
+ * Rules page view (list + edit form).
+ *
+ * @package FCountryRedirect
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+$fcr_rules   = FCR_Rules::all();
+$fcr_edit_id = isset( $_GET['edit'] ) ? sanitize_text_field( wp_unslash( $_GET['edit'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+$fcr_editing = $fcr_edit_id ? FCR_Rules::get( $fcr_edit_id ) : null;
+
+if ( ! $fcr_editing ) {
+	$fcr_editing = array(
+		'id'                  => '',
+		'enabled'             => true,
+		'name'                => '',
+		'source_id'           => 0,
+		'default_destination' => '',
+		'countries'           => array(),
+	);
+}
+
+/**
+ * Render a friendly label for a destination value.
+ *
+ * @param string $dest Destination (page id or URL).
+ * @return string
+ */
+if ( ! function_exists( 'fcr_destination_label' ) ) :
+function fcr_destination_label( $dest ) {
+	$dest = trim( (string) $dest );
+	if ( '' === $dest ) {
+		return '—';
+	}
+	if ( is_numeric( $dest ) ) {
+		$title = get_the_title( (int) $dest );
+		return $title ? $title . ' (#' . (int) $dest . ')' : '#' . (int) $dest;
+	}
+	return $dest;
+}
+endif;
+
+/**
+ * Render a destination picker: a site page dropdown plus a URL field.
+ *
+ * @param string $page_name Field name for the page id.
+ * @param string $url_name  Field name for the URL.
+ * @param int    $page_sel  Selected page id.
+ * @param string $url_value Current URL value.
+ * @return void
+ */
+if ( ! function_exists( 'fcr_dest_fields' ) ) :
+function fcr_dest_fields( $page_name, $url_name, $page_sel = 0, $url_value = '' ) {
+	wp_dropdown_pages(
+		array(
+			'name'              => $page_name,
+			'selected'          => (int) $page_sel,
+			'show_option_none'  => __( '— Página del sitio —', 'f-country-redirect' ),
+			'option_none_value' => 0,
+			'class'             => 'fcr-dest-page',
+		)
+	);
+	printf(
+		' <input type="url" name="%1$s" value="%2$s" class="fcr-dest-url" placeholder="%3$s" />',
+		esc_attr( $url_name ),
+		esc_attr( $url_value ),
+		esc_attr__( 'o URL https://…', 'f-country-redirect' )
+	);
+}
+endif;
+?>
+<div class="wrap fcr-wrap">
+	<h1><?php esc_html_e( 'F Country Redirect · Reglas', 'f-country-redirect' ); ?></h1>
+	<?php FCR_Admin::maybe_notice(); ?>
+
+	<?php if ( ! FCR_Settings::is_enabled() ) : ?>
+		<div class="notice notice-warning"><p>
+			<?php
+			printf(
+				/* translators: %s: settings page URL. */
+				wp_kses_post( __( 'El redireccionamiento está <strong>desactivado</strong>. Activalo en <a href="%s">Ajustes</a>.', 'f-country-redirect' ) ),
+				esc_url( admin_url( 'admin.php?page=fcr-settings' ) )
+			);
+			?>
+		</p></div>
+	<?php endif; ?>
+
+	<h2><?php echo $fcr_editing['id'] ? esc_html__( 'Editar regla', 'f-country-redirect' ) : esc_html__( 'Nueva regla', 'f-country-redirect' ); ?></h2>
+
+	<form method="post" action="" class="fcr-rule-form">
+		<input type="hidden" name="fcr_action" value="save_rule" />
+		<input type="hidden" name="rule_id" value="<?php echo esc_attr( $fcr_editing['id'] ); ?>" />
+		<?php wp_nonce_field( 'fcr_rule' ); ?>
+
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="fcr_name"><?php esc_html_e( 'Nombre', 'f-country-redirect' ); ?></label></th>
+				<td><input type="text" id="fcr_name" class="regular-text" name="name" value="<?php echo esc_attr( $fcr_editing['name'] ); ?>" /></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Activa', 'f-country-redirect' ); ?></th>
+				<td><label><input type="checkbox" name="enabled" value="1" <?php checked( ! empty( $fcr_editing['enabled'] ) ); ?> /> <?php esc_html_e( 'Regla activa', 'f-country-redirect' ); ?></label></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="fcr_source"><?php esc_html_e( 'Página origen', 'f-country-redirect' ); ?></label></th>
+				<td>
+					<?php
+					wp_dropdown_pages(
+						array(
+							'name'              => 'source_id',
+							'id'                => 'fcr_source',
+							'selected'          => (int) $fcr_editing['source_id'],
+							'show_option_none'  => __( '— Elegí una página —', 'f-country-redirect' ),
+							'option_none_value' => 0,
+						)
+					);
+					?>
+					<p class="description"><?php esc_html_e( 'Cuando un visitante abra esta página se evaluará la redirección.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="fcr_default"><?php esc_html_e( 'Destino por defecto', 'f-country-redirect' ); ?></label></th>
+				<td>
+					<?php
+					$fcr_def      = trim( (string) $fcr_editing['default_destination'] );
+					$fcr_def_page = is_numeric( $fcr_def ) ? (int) $fcr_def : 0;
+					$fcr_def_url  = ( '' !== $fcr_def && ! is_numeric( $fcr_def ) ) ? $fcr_def : '';
+					fcr_dest_fields( 'default_page', 'default_url', $fcr_def_page, $fcr_def_url );
+					?>
+					<p class="description"><?php esc_html_e( 'Elegí una página del sitio o ingresá una URL. Si cargás una URL, tiene prioridad. Dejá ambos vacíos para no redirigir por defecto.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Destinos por país', 'f-country-redirect' ); ?></th>
+				<td>
+					<div id="fcr-country-rows">
+						<?php
+						$fcr_groups = ! empty( $fcr_editing['countries'] ) ? $fcr_editing['countries'] : array( array( 'codes' => array(), 'destination' => '' ) );
+						foreach ( $fcr_groups as $group ) :
+							$codes_str = ! empty( $group['codes'] ) ? implode( ', ', $group['codes'] ) : '';
+							?>
+							<div class="fcr-country-row">
+								<input type="text" name="fcr_codes[]" value="<?php echo esc_attr( $codes_str ); ?>" placeholder="<?php esc_attr_e( 'US, CA, MX', 'f-country-redirect' ); ?>" class="fcr-codes" />
+								<span class="dashicons dashicons-arrow-right-alt2"></span>
+								<?php
+								$fcr_g      = isset( $group['destination'] ) ? trim( (string) $group['destination'] ) : '';
+								$fcr_g_page = is_numeric( $fcr_g ) ? (int) $fcr_g : 0;
+								$fcr_g_url  = ( '' !== $fcr_g && ! is_numeric( $fcr_g ) ) ? $fcr_g : '';
+								fcr_dest_fields( 'fcr_page[]', 'fcr_url[]', $fcr_g_page, $fcr_g_url );
+								?>
+								<button type="button" class="button fcr-remove-row" aria-label="<?php esc_attr_e( 'Quitar', 'f-country-redirect' ); ?>">&times;</button>
+							</div>
+						<?php endforeach; ?>
+					</div>
+					<button type="button" class="button" id="fcr-add-row"><?php esc_html_e( '+ Agregar grupo de países', 'f-country-redirect' ); ?></button>
+					<p class="description"><?php esc_html_e( 'Códigos ISO de 2 letras separados por coma. Cada grupo apunta a una página del sitio o una URL.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+		</table>
+
+		<?php submit_button( $fcr_editing['id'] ? __( 'Actualizar regla', 'f-country-redirect' ) : __( 'Crear regla', 'f-country-redirect' ) ); ?>
+		<?php if ( $fcr_editing['id'] ) : ?>
+			<a href="<?php echo esc_url( admin_url( 'admin.php?page=fcr-rules' ) ); ?>" class="button"><?php esc_html_e( 'Cancelar', 'f-country-redirect' ); ?></a>
+		<?php endif; ?>
+	</form>
+
+	<template id="fcr-row-template">
+		<div class="fcr-country-row">
+			<input type="text" name="fcr_codes[]" value="" placeholder="US, CA, MX" class="fcr-codes" />
+			<span class="dashicons dashicons-arrow-right-alt2"></span>
+			<?php fcr_dest_fields( 'fcr_page[]', 'fcr_url[]', 0, '' ); ?>
+			<button type="button" class="button fcr-remove-row">&times;</button>
+		</div>
+	</template>
+
+	<hr />
+	<h2><?php esc_html_e( 'Reglas existentes', 'f-country-redirect' ); ?></h2>
+	<?php if ( empty( $fcr_rules ) ) : ?>
+		<p><?php esc_html_e( 'Todavía no hay reglas.', 'f-country-redirect' ); ?></p>
+	<?php else : ?>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Nombre', 'f-country-redirect' ); ?></th>
+					<th><?php esc_html_e( 'Origen', 'f-country-redirect' ); ?></th>
+					<th><?php esc_html_e( 'Destino por defecto', 'f-country-redirect' ); ?></th>
+					<th><?php esc_html_e( 'Países', 'f-country-redirect' ); ?></th>
+					<th><?php esc_html_e( 'Estado', 'f-country-redirect' ); ?></th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $fcr_rules as $rule ) : ?>
+					<tr>
+						<td><?php echo esc_html( $rule['name'] ? $rule['name'] : '—' ); ?></td>
+						<td><?php echo esc_html( fcr_destination_label( $rule['source_id'] ) ); ?></td>
+						<td><?php echo esc_html( fcr_destination_label( $rule['default_destination'] ) ); ?></td>
+						<td>
+							<?php
+							$count = ! empty( $rule['countries'] ) ? count( $rule['countries'] ) : 0;
+							/* translators: %d: number of country groups. */
+							echo esc_html( sprintf( _n( '%d grupo', '%d grupos', $count, 'f-country-redirect' ), $count ) );
+							?>
+						</td>
+						<td><?php echo ! empty( $rule['enabled'] ) ? '<span class="fcr-badge fcr-on">' . esc_html__( 'Activa', 'f-country-redirect' ) . '</span>' : '<span class="fcr-badge fcr-off">' . esc_html__( 'Inactiva', 'f-country-redirect' ) . '</span>'; ?></td>
+						<td>
+							<a class="button button-small" href="<?php echo esc_url( admin_url( 'admin.php?page=fcr-rules&edit=' . rawurlencode( $rule['id'] ) ) ); ?>"><?php esc_html_e( 'Editar', 'f-country-redirect' ); ?></a>
+							<form method="post" action="" style="display:inline" onsubmit="return confirm('<?php echo esc_js( __( '¿Eliminar esta regla?', 'f-country-redirect' ) ); ?>');">
+								<input type="hidden" name="fcr_action" value="delete_rule" />
+								<input type="hidden" name="rule_id" value="<?php echo esc_attr( $rule['id'] ); ?>" />
+								<?php wp_nonce_field( 'fcr_delete_rule' ); ?>
+								<button type="submit" class="button button-small button-link-delete"><?php esc_html_e( 'Eliminar', 'f-country-redirect' ); ?></button>
+							</form>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+	<?php endif; ?>
+</div>

@@ -1,0 +1,127 @@
+<?php
+/**
+ * Settings page view.
+ *
+ * @package FCountryRedirect
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+$cr = FCR_Settings::all();
+?>
+<div class="wrap fcr-wrap">
+	<h1><?php esc_html_e( 'F Country Redirect · Ajustes', 'f-country-redirect' ); ?></h1>
+	<?php FCR_Admin::maybe_notice(); ?>
+
+	<form method="post" action="">
+		<input type="hidden" name="fcr_action" value="save_settings" />
+		<?php wp_nonce_field( 'fcr_settings' ); ?>
+
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Activación', 'f-country-redirect' ); ?></th>
+				<td>
+					<label>
+						<input type="checkbox" name="enabled" value="1" <?php checked( $cr['enabled'] ); ?> />
+						<?php esc_html_e( 'Activar el redireccionamiento por país', 'f-country-redirect' ); ?>
+					</label>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Fuente de datos', 'f-country-redirect' ); ?></th>
+				<td>
+					<select name="provider">
+						<option value="ipinfo_api" <?php selected( $cr['provider'], 'ipinfo_api' ); ?>><?php esc_html_e( 'ipinfo.io (API en tiempo real)', 'f-country-redirect' ); ?></option>
+						<option value="ipinfo_local" <?php selected( $cr['provider'], 'ipinfo_local' ); ?>><?php esc_html_e( 'ipinfo.io (base local MMDB)', 'f-country-redirect' ); ?></option>
+						<option value="maxmind_local" <?php selected( $cr['provider'], 'maxmind_local' ); ?>><?php esc_html_e( 'MaxMind GeoLite2 (base local MMDB)', 'f-country-redirect' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'Las bases locales usan un archivo MMDB en disco (no se importa a MySQL) y no consumen API en cada visita. El modo API de ipinfo consulta en tiempo real.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><label for="fcr_ipinfo_token"><?php esc_html_e( 'Token ipinfo.io', 'f-country-redirect' ); ?></label></th>
+				<td>
+					<input type="text" id="fcr_ipinfo_token" class="regular-text" name="ipinfo_token" value="<?php echo esc_attr( $cr['ipinfo_token'] ); ?>" autocomplete="off" />
+					<p class="description"><?php esc_html_e( 'Se usa para el modo API y para descargar la base local de ipinfo. Se obtiene en ipinfo.io/account.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><label for="fcr_ipinfo_file"><?php esc_html_e( 'Archivo MMDB de ipinfo.io', 'f-country-redirect' ); ?></label></th>
+				<td>
+					<input type="text" id="fcr_ipinfo_file" class="regular-text" name="ipinfo_file" value="<?php echo esc_attr( $cr['ipinfo_file'] ); ?>" />
+					<p class="description"><?php esc_html_e( 'Nombre del archivo MMDB descargable. Por defecto country_asn.mmdb (base gratuita vigente). El antiguo country.mmdb ya no está disponible para cuentas nuevas.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><label for="fcr_mm_key"><?php esc_html_e( 'MaxMind License Key', 'f-country-redirect' ); ?></label></th>
+				<td>
+					<input type="text" id="fcr_mm_key" class="regular-text" name="maxmind_license_key" value="<?php echo esc_attr( $cr['maxmind_license_key'] ); ?>" autocomplete="off" />
+					<p class="description"><?php esc_html_e( 'License key gratuita de tu cuenta MaxMind (GeoLite2). Se obtiene en account.maxmind.com.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><label for="fcr_mm_edition"><?php esc_html_e( 'Edición MaxMind', 'f-country-redirect' ); ?></label></th>
+				<td>
+					<input type="text" id="fcr_mm_edition" class="regular-text" name="maxmind_edition" value="<?php echo esc_attr( $cr['maxmind_edition'] ); ?>" />
+					<p class="description"><?php esc_html_e( 'Edition ID a descargar. Por defecto GeoLite2-Country (IPv4 + IPv6).', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Modo de caché', 'f-country-redirect' ); ?></th>
+				<td>
+					<select name="cache_mode">
+						<option value="server" <?php selected( $cr['cache_mode'], 'server' ); ?>><?php esc_html_e( 'Servidor (redirección PHP)', 'f-country-redirect' ); ?></option>
+						<option value="client" <?php selected( $cr['cache_mode'], 'client' ); ?>><?php esc_html_e( 'Cliente (JavaScript + REST) — compatible con plugins de caché', 'f-country-redirect' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'Si usás un plugin de caché de páginas, elegí el modo Cliente para decidir la redirección desde el navegador.', 'f-country-redirect' ); ?></p>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><label for="fcr_ttl"><?php esc_html_e( 'Caché de IP → País (segundos)', 'f-country-redirect' ); ?></label></th>
+				<td><input type="number" min="0" step="60" id="fcr_ttl" name="cache_ttl" value="<?php echo esc_attr( $cr['cache_ttl'] ); ?>" class="small-text" /></td>
+			</tr>
+
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Código de redirección', 'f-country-redirect' ); ?></th>
+				<td>
+					<select name="redirect_status">
+						<option value="302" <?php selected( (int) $cr['redirect_status'], 302 ); ?>>302 (<?php esc_html_e( 'temporal', 'f-country-redirect' ); ?>)</option>
+						<option value="301" <?php selected( (int) $cr['redirect_status'], 301 ); ?>>301 (<?php esc_html_e( 'permanente', 'f-country-redirect' ); ?>)</option>
+					</select>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Opciones', 'f-country-redirect' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="trust_proxy" value="1" <?php checked( $cr['trust_proxy'] ); ?> /> <?php esc_html_e( 'Confiar en cabeceras de proxy (Cloudflare / X-Forwarded-For)', 'f-country-redirect' ); ?></label><br />
+					<label><input type="checkbox" name="skip_logged_in" value="1" <?php checked( $cr['skip_logged_in'] ); ?> /> <?php esc_html_e( 'No redirigir a administradores', 'f-country-redirect' ); ?></label><br />
+					<label><input type="checkbox" name="skip_bots" value="1" <?php checked( $cr['skip_bots'] ); ?> /> <?php esc_html_e( 'No redirigir a bots / crawlers', 'f-country-redirect' ); ?></label>
+				</td>
+			</tr>
+
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Modo de prueba', 'f-country-redirect' ); ?></th>
+				<td>
+					<label><input type="checkbox" name="test_mode" value="1" <?php checked( $cr['test_mode'] ); ?> /> <?php esc_html_e( 'Permitir simular el país con el parámetro de URL ?fcr_country=XX', 'f-country-redirect' ); ?></label>
+					<p class="description">
+						<?php esc_html_e( 'Con esto activo, agregar ?fcr_country=US a una página origen fuerza la redirección como si el visitante fuera de ese país (ignora la IP y las exclusiones de admin/bots). Desactivalo en producción.', 'f-country-redirect' ); ?>
+					</p>
+				</td>
+			</tr>
+		</table>
+
+		<?php submit_button( __( 'Guardar ajustes', 'f-country-redirect' ) ); ?>
+	</form>
+
+	<hr />
+	<h2><?php esc_html_e( 'Estado de la fuente', 'f-country-redirect' ); ?></h2>
+	<p><strong><?php echo esc_html( FCR_Geolocation::provider()->status_message() ); ?></strong></p>
+</div>
