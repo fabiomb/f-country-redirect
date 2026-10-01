@@ -92,10 +92,11 @@
 						startBtn.disabled = false;
 						return;
 					}
-					setProgress( 100, FCRAdmin.i18n.done );
+					setProgress( 100, res.data && res.data.message ? res.data.message : FCRAdmin.i18n.done );
+					// Leave time to read the SSL warning before reloading.
 					window.setTimeout( function () {
 						window.location.reload();
-					}, 900 );
+					}, res.data && res.data.insecure ? 5000 : 900 );
 				} ).catch( function () {
 					setProgress( 0, FCRAdmin.i18n.error );
 					startBtn.disabled = false;

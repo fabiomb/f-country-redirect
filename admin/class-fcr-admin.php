@@ -249,7 +249,16 @@ class FCR_Admin {
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
 		}
-		wp_send_json_success( array( 'message' => __( 'Base local actualizada.', 'f-country-redirect' ) ) );
+		$message = __( 'Base local actualizada.', 'f-country-redirect' );
+		if ( ! empty( $result['insecure'] ) ) {
+			$message .= ' ' . __( '(descargada sin verificar SSL)', 'f-country-redirect' );
+		}
+		wp_send_json_success(
+			array(
+				'message'  => $message,
+				'insecure' => ! empty( $result['insecure'] ),
+			)
+		);
 	}
 
 	/**

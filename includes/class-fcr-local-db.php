@@ -27,6 +27,9 @@ class FCR_Local_Db {
 	/** @var bool Whether opening the reader already failed this request. */
 	private static $failed = false;
 
+	/** @var bool Whether the last download had to skip SSL verification. */
+	private static $insecure_download = false;
+
 	/**
 	 * Data directory: FCR_DATA_DIR when defined, otherwise inside uploads.
 	 *
@@ -308,7 +311,7 @@ class FCR_Local_Db {
 	/**
 	 * Download the active source and install it as the local database.
 	 *
-	 * @return array|WP_Error info() on success.
+	 * @return array|WP_Error info() plus 'insecure' (bool) on success.
 	 */
 	public static function update() {
 		$source = self::active_source();
@@ -369,12 +372,29 @@ class FCR_Local_Db {
 		update_option( 'fcr_db_source', $source );
 		update_option( 'fcr_last_import', time() );
 
-		return self::info();
+		$info             = self::info();
+		$info['insecure'] = self::$insecure_download; // Downloaded without SSL verification.
+		return $info;
 	}
 
 	/**
-	 * Download a URL to a file (streamed), with optional Bearer auth and a localhost
-	 * SSL fallback. Reports the HTTP status and a text snippet on failure.
+	 * Whether a download may be retried without SSL verification.
+	 *
+	 * Only on 'local' environments or when FCR_ALLOW_INSECURE_DOWNLOAD is defined as true.
+	 *
+	 * @return bool
+	 */
+	private static function allow_insecure_download() {
+		if ( 'local' === wp_get_environment_type() ) {
+			return true;
+		}
+		return defined( 'FCR_ALLOW_INSECURE_DOWNLOAD' ) && FCR_ALLOW_INSECURE_DOWNLOAD;
+	}
+
+	/**
+	 * Download a URL to a file (streamed), with optional Bearer auth. Retries without
+	 * SSL verification only when allow_insecure_download() permits it.
+	 * Reports the HTTP status and a text snippet on failure.
 	 *
 	 * @param string $url    Source URL.
 	 * @param string $dest   Destination path.
@@ -394,14 +414,24 @@ class FCR_Local_Db {
 			$args['headers']['Authorization'] = 'Bearer ' . $bearer;
 		}
 
-		$res = wp_remote_get( $url, $args );
+		self::$insecure_download = false;
+		$res                     = wp_remote_get( $url, $args );
 
 		if ( is_wp_error( $res ) ) {
 			$msg = $res->get_error_message();
 			if ( false !== stripos( $msg, 'SSL' ) || false !== stripos( $msg, 'certificate' ) ) {
 				self::safe_unlink( $dest );
-				$args['sslverify'] = false; // Common on local XAMPP without a CA bundle.
-				$res               = wp_remote_get( $url, $args );
+				if ( ! self::allow_insecure_download() ) {
+					return new WP_Error(
+						'fcr_ssl',
+						/* translators: %s: SSL error message. */
+						sprintf( __( 'No se pudo verificar el certificado SSL del servidor de descarga: %s. Actualizá el CA bundle del servidor (o configurá curl.cainfo / openssl.cafile en php.ini). Si no podés, definí FCR_ALLOW_INSECURE_DOWNLOAD en wp-config.php bajo tu responsabilidad.', 'f-country-redirect' ), $msg )
+					);
+				}
+				// Local XAMPP without a CA bundle, or explicit opt-in.
+				$args['sslverify']       = false;
+				$res                     = wp_remote_get( $url, $args );
+				self::$insecure_download = ! is_wp_error( $res );
 			}
 		}
 

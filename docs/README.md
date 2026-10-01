@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.1.3
+- **Versión:** 1.1.4
 - **Licencia:** MIT
 
 ---
@@ -50,6 +50,8 @@ Aplica cuando la **Fuente de datos** es `ipinfo.io (base local MMDB)` o `MaxMind
 **Actualizar la base:** usá el botón **Actualizar base ahora** cuando quieras refrescar los datos (ipinfo y GeoLite2 se actualizan seguido). Vuelve a descargar y reemplaza el archivo anterior de forma atómica.
 
 > **Rendimiento:** usá archivos **solo de país** (`country.mmdb`, `GeoLite2-Country.mmdb`, ~5-10 MB). `ipinfo_lite.mmdb` incluye ASN y es bastante más grande.
+
+> **SSL:** la descarga verifica siempre el certificado del servidor. Si falla (típico en XAMPP o servidores sin CA bundle actualizado), el plugin muestra el error con la sugerencia de actualizar el CA bundle o configurar `curl.cainfo` / `openssl.cafile` en `php.ini`. Solo reintenta **sin verificar SSL** cuando el entorno es `local` (`wp_get_environment_type()`) o si definís `define( 'FCR_ALLOW_INSECURE_DOWNLOAD', true );` en `wp-config.php`, bajo tu responsabilidad; en ese caso el mensaje de éxito avisa “(descargada sin verificar SSL)”.
 
 > **MaxMind** se entrega como `.tar.gz` y requiere la extensión **Phar** de PHP para extraer el `.mmdb`. Ambas fuentes cubren **IPv4 e IPv6**.
 

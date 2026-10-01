@@ -5,6 +5,16 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.4] - 2026-10-01
+
+### Seguridad
+
+- La descarga de la base local ya no reintenta automáticamente con `sslverify=false` ante un error de certificado. Solo lo hace si `wp_get_environment_type()` es `local` o si se define `FCR_ALLOW_INSECURE_DOWNLOAD`; en cualquier otro caso devuelve el error SSL con la sugerencia de actualizar el CA bundle (`curl.cainfo` / `openssl.cafile`) ([#4](https://github.com/fabiomb/f-country-redirect/issues/4)).
+
+### Agregado
+
+- Cuando la base se descarga sin verificar SSL, el mensaje de éxito lo indica: “(descargada sin verificar SSL)”, y la pantalla Base de datos muestra el mensaje antes de recargar ([#4](https://github.com/fabiomb/f-country-redirect/issues/4)).
+
 ## [1.1.3] - 2026-10-01
 
 ### Seguridad
