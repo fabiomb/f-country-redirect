@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.1.11
+- **Versión:** 1.1.12
 - **Licencia:** MIT
 
 ---
@@ -25,11 +25,11 @@ Menú lateral **F Country Redirect**, con tres pestañas:
 | **Activación** | Interruptor general del redireccionamiento. |
 | **Fuente de datos** | `ipinfo.io (API)`, `ipinfo.io (base local MMDB)` o `MaxMind GeoLite2 (base local MMDB)`. |
 | **Token ipinfo.io** | Token de ipinfo. Sirve para el modo API **y** para descargar el MMDB de ipinfo. Se obtiene en `ipinfo.io/account`. |
-| **Archivo MMDB de ipinfo.io** | Archivo MMDB descargable. Por defecto `country.mmdb`; también se admite `ipinfo_lite.mmdb`. |
+| **Archivo MMDB de ipinfo.io** | Archivo MMDB descargable. Por defecto `country_asn.mmdb` (base gratuita vigente, ~24 MB, incluye ASN). `country.mmdb` ya no está disponible para cuentas nuevas; también se admite `ipinfo_lite.mmdb`. Solo se aceptan archivos `.mmdb` (un valor viejo `.csv` se reemplaza por `country_asn.mmdb`). |
 | **MaxMind License Key** | License key gratuita de tu cuenta MaxMind (GeoLite2). Se obtiene en `account.maxmind.com`. |
 | **Edición MaxMind** | Edition ID a descargar. Por defecto `GeoLite2-Country`. |
 | **Modo de caché** | `Servidor` (redirección PHP) o `Cliente` (JS + REST, para plugins de caché). |
-| **Caché de IP → País** | Segundos que se cachea el resultado de una IP (reduce consultas). |
+| **Caché de IP → País** | Segundos que se cachea el resultado de una IP (reduce consultas). Los errores de la API se cachean como máximo 60 segundos. |
 | **Código de redirección** | `302` (temporal) o `301` (permanente). |
 | **Confiar en proxy** | Usa cabeceras `CF-Connecting-IP` / `X-Forwarded-For` / `X-Real-IP` (activá solo detrás de Cloudflare o proxy propio). Las cabeceras solo se aceptan si la conexión viene de un **proxy de confianza**. |
 | **Proxies de confianza** | Qué se considera proxy de confianza: rangos de **Cloudflare** (activado por defecto, filtrable con `fcr_cloudflare_ranges`), redes **privadas/locales** (10/8, 172.16/12, 192.168/16, 127/8, ::1, fc00::/7, fe80::/10; activado por defecto) y una lista propia de IPs o rangos CIDR (IPv4/IPv6, uno por línea o separados por coma). |
@@ -53,7 +53,7 @@ Mientras se descarga, la pantalla muestra una barra animada (la descarga no info
 
 **Actualizar la base:** usá el botón **Actualizar base ahora** cuando quieras refrescar los datos (ipinfo y GeoLite2 se actualizan seguido). Vuelve a descargar y reemplaza el archivo anterior de forma atómica.
 
-> **Rendimiento:** usá archivos **solo de país** (`country.mmdb`, `GeoLite2-Country.mmdb`, ~5-10 MB). `ipinfo_lite.mmdb` incluye ASN y es bastante más grande.
+> **Rendimiento:** la base por defecto de ipinfo (`country_asn.mmdb`) pesa **~24 MB** porque incluye ASN; `GeoLite2-Country.mmdb` de MaxMind es solo de país (~5-10 MB). Hoy el lector carga el archivo completo en memoria en cada request que necesita consultarlo (cuando la IP no está en la caché IP → País); con archivos grandes eso consume memoria y tiempo. Se está mejorando en el issue #13.
 
 > **SSL:** la descarga verifica siempre el certificado del servidor. Si falla (típico en XAMPP o servidores sin CA bundle actualizado), el plugin muestra el error con la sugerencia de actualizar el CA bundle o configurar `curl.cainfo` / `openssl.cafile` en `php.ini`. Solo reintenta **sin verificar SSL** cuando el entorno es `local` (`wp_get_environment_type()`) o si definís `define( 'FCR_ALLOW_INSECURE_DOWNLOAD', true );` en `wp-config.php`, bajo tu responsabilidad; en ese caso el mensaje de éxito avisa “(descargada sin verificar SSL)”.
 
@@ -121,7 +121,11 @@ Visitante abre la página origen
 
 - El país se resuelve **siempre en el servidor** (por IP). El modo Cliente solo cambia *dónde* se dispara la redirección, para no romper la caché de página.
 - **Prevención de loops:** nunca se redirige una página hacia sí misma (comparación por ID y por URL canónica de la página origen: host, ruta y query string normalizados). Que el destino sea la misma página origen significa "quedarse".
-- **Endpoint REST:** `GET /wp-json/f-country-redirect/v1/resolve?page_id=ID` → `{ "redirect": "https://…" | null }` (respuesta no cacheable).
+- **Endpoint REST** (lo usa el modo Cliente): `GET /wp-json/f-country-redirect/v1/resolve?page_id=ID` → `{ "redirect": "https://…" | null }`.
+  - Parámetros: `page_id` (obligatorio, la página origen) y `fcr_country` (opcional, solo con Modo de prueba activo).
+  - Aplica las mismas exclusiones que el modo Servidor: bots y usuarios que pueden editar la página (detectados por la cookie de sesión, sin nonce).
+  - **Todas** las respuestas, incluso `{"redirect":null}`, se envían con `Cache-Control: no-store, max-age=0` y los encabezados no-cache de WordPress, para que ningún CDN las guarde.
+  - El destino no incluye los parámetros de la página: el script los agrega en el navegador si **Conservar parámetros de la URL** está activo.
 
 ### 3.1 Modo de prueba (simular el país)
 
@@ -137,6 +141,14 @@ Funciona en ambos modos de caché: en modo Cliente, el script lee el parámetro 
 
 > **Importante:** desactivá el Modo de prueba en producción. Mientras esté activo, cualquiera que conozca el parámetro puede forzar el país simulado.
 
+### 3.2 Seguridad
+
+- **Base MMDB protegida:** nombre aleatorio, `.htaccess` + `index.php` y opción de guardarla fuera del docroot con `FCR_DATA_DIR` (ver 2.2, “Protección del archivo”; en Nginx agregá la regla `deny`).
+- **IP del visitante:** las cabeceras de proxy solo se aceptan si la conexión viene de un proxy de confianza (ver 2.1).
+- **Descargas:** siempre con verificación SSL; el reintento inseguro solo existe en entornos `local` o con `FCR_ALLOW_INSECURE_DOWNLOAD`.
+- **Token de ipinfo:** nunca se guarda en mensajes de error (se quitan los query strings y el token).
+- **Modo de prueba:** desactivalo en producción (ver 3.1).
+
 ## 4. Compatibilidad con plugins de caché
 
 Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP puede quedar "congelada" en el HTML cacheado. Para evitarlo:
@@ -147,14 +159,14 @@ Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP pu
 
 ## 5. Fuentes de datos
 
-- **ipinfo.io:** https://ipinfo.io/ (API con token, y MMDB descargable `country.mmdb` / `ipinfo_lite.mmdb`).
+- **ipinfo.io:** https://ipinfo.io/ (API con token, y MMDB descargable `country_asn.mmdb` por defecto, o `ipinfo_lite.mmdb`).
 - **MaxMind GeoLite2:** https://www.maxmind.com/ (MMDB `GeoLite2-Country`, gratuito con cuenta y license key).
 
 > Las bases locales se leen **directamente del archivo MMDB en disco** mediante un lector MMDB puro en PHP (`FCR_Mmdb_Reader`). **No se importan a MySQL**, por lo que no inflan la base de datos de WordPress. Cubren IPv4 e IPv6.
 
 ## 6. Desinstalación
 
-Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, el archivo MMDB descargado y su directorio (incluido el `.htaccess`; con `FCR_DATA_DIR` solo se borran los archivos propios del plugin), los transients de caché y cualquier tabla heredada de versiones anteriores.
+Al eliminar el plugin desde WordPress se borran los ajustes, las reglas, las opciones internas (`fcr_db_filename`, `fcr_db_source`, `fcr_last_import`, `fcr_provider_error`), el archivo MMDB descargado y su directorio (incluido el `.htaccess`; con `FCR_DATA_DIR` solo se borran los archivos propios del plugin), los transients (caché IP → País, contador y *circuit breaker* de la API, formularios de reglas) y cualquier tabla heredada de versiones anteriores.
 
 ## 7. Estructura del código
 
@@ -179,5 +191,16 @@ f-country-redirect/
 │     ├─ class-fcr-provider-ipinfo-api.php  API con circuit breaker y registro de errores
 │     └─ class-fcr-provider-local.php  Lookup contra el archivo MMDB
 ├─ admin/                            UI de administración
+├─ languages/                        Traducciones (text domain f-country-redirect)
 └─ public/assets/f-country-redirect.js  Cliente del modo caché
 ```
+
+## 8. Constantes y filtros
+
+| Nombre | Tipo | Uso |
+| --- | --- | --- |
+| `FCR_DATA_DIR` | Constante | Ruta absoluta del directorio de la base MMDB (por ejemplo, fuera del docroot). |
+| `FCR_ALLOW_INSECURE_DOWNLOAD` | Constante | `true` permite reintentar la descarga sin verificar SSL fuera de entornos `local`. Bajo tu responsabilidad. |
+| `fcr_skip_visitor` | Filtro | `( bool $skip, int $page_id )`: decide si el visitante actual queda excluido de la redirección. |
+| `fcr_cloudflare_ranges` | Filtro | `( string[] $ranges )`: rangos CIDR de Cloudflare aceptados para `CF-Connecting-IP`. |
+| `fcr_ipinfo_timeout` | Filtro | `( float $timeout )`: timeout en segundos de la API de ipinfo (por defecto 2). |

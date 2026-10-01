@@ -34,7 +34,7 @@ class FCR_Mmdb_Reader {
 	const TYPE_BOOLEAN = 14;
 	const TYPE_FLOAT   = 15;
 
-	/** @var string Entire file loaded in memory (country DBs are small, ~5-10MB). */
+	/** @var string Entire file loaded in memory (GeoLite2-Country ~5-10 MB; the default ipinfo country_asn.mmdb ~24 MB, see issue #13). */
 	private $buf;
 
 	/** @var int */

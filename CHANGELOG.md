@@ -5,6 +5,18 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.12] - 2026-10-01
+
+### Cambiado
+
+- Documentación actualizada: archivo MMDB por defecto de ipinfo (`country_asn.mmdb`; `country.mmdb` ya no está disponible para cuentas nuevas), nota de rendimiento corregida (la base por defecto pesa ~24 MB y se carga entera en memoria, en revisión en #13), ajustes nuevos (proxies de confianza, conservar parámetros, exclusión de usuarios que pueden editar la página), detalle del endpoint REST, resumen de seguridad y tabla de constantes y filtros ([#12](https://github.com/fabiomb/f-country-redirect/issues/12)).
+- `readme.txt`: “Tested up to: 7.1” y versión sincronizada en el encabezado del plugin, `FCR_VERSION`, `Stable tag` y la documentación ([#12](https://github.com/fabiomb/f-country-redirect/issues/12)).
+- Comentario corregido sobre el tamaño de la base en `FCR_Mmdb_Reader` ([#12](https://github.com/fabiomb/f-country-redirect/issues/12)).
+
+### Agregado
+
+- Carpeta `languages/` para las traducciones del text domain `f-country-redirect` (declarada en `Domain Path`); todavía sin archivo `.pot` ([#12](https://github.com/fabiomb/f-country-redirect/issues/12)).
+
 ## [1.1.11] - 2026-10-01
 
 ### Corregido
