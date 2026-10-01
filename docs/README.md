@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.5.0
+- **Versión:** 1.6.0
 - **Licencia:** MIT
 
 ---
@@ -106,6 +106,10 @@ Cada regla define el comportamiento de una **página origen**:
 Un **destino** puede ser:
 - un **ID de página** de WordPress (ej. `42`), o
 - una **URL completa** (ej. `https://tienda.midominio.com/us`).
+
+**Selector de páginas:** la página origen y las páginas destino se eligen con un buscador: escribí parte del título o el ID (también `#42`) y elegí de la lista (hasta 20 resultados, con el estado si la página no está publicada: borrador, pendiente, programada o privada). Sin texto muestra las páginas editadas más recientemente. Se maneja con el teclado (flechas, Enter para elegir, Escape para cerrar o cancelar); si salís del campo sin elegir, vuelve a la página que estaba elegida, y vaciar el campo (o la ✕) quita la selección. La pantalla ya no carga la lista completa de páginas en cada campo, así que se mantiene liviana aunque el sitio tenga miles de páginas.
+
+La búsqueda usa `admin-ajax.php?action=fcr_search_pages` (parámetros `q`, `post_type` —por ahora solo `page`— y `nonce`), requiere el permiso de edición del tipo de contenido (`edit_pages`) y devuelve `id`, `title`, `status`, `status_label` y `permalink`.
 
 **Permanecer en la página:** si el destino (por defecto o de un grupo) es la **misma página origen**, el visitante se queda en ella. Sirve para que ciertos países no sean redirigidos (por ejemplo: destino por defecto = la propia página y solo `AR` → otra página).
 

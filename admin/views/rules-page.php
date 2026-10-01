@@ -61,25 +61,18 @@ function fcr_destination_label( $dest ) {
 endif;
 
 /**
- * Render a destination picker: a site page dropdown plus a URL field.
+ * Render a destination picker: a searchable site page selector plus a URL field.
  *
  * @param string $page_name Field name for the page id.
  * @param string $url_name  Field name for the URL.
  * @param int    $page_sel  Selected page id.
  * @param string $url_value Current URL value.
+ * @param string $input_id  Optional id for the page search input (for a <label for>).
  * @return void
  */
 if ( ! function_exists( 'fcr_dest_fields' ) ) :
-function fcr_dest_fields( $page_name, $url_name, $page_sel = 0, $url_value = '' ) {
-	wp_dropdown_pages(
-		array(
-			'name'              => $page_name,
-			'selected'          => (int) $page_sel,
-			'show_option_none'  => __( '— Página del sitio —', 'f-country-redirect' ),
-			'option_none_value' => 0,
-			'class'             => 'fcr-dest-page',
-		)
-	);
+function fcr_dest_fields( $page_name, $url_name, $page_sel = 0, $url_value = '', $input_id = '' ) {
+	FCR_Admin::page_picker( $page_name, (int) $page_sel, $input_id );
 	printf(
 		' <input type="url" name="%1$s" value="%2$s" class="fcr-dest-url" placeholder="%3$s" />',
 		esc_attr( $url_name ),
@@ -146,18 +139,8 @@ endif;
 			<tr>
 				<th scope="row"><label for="fcr_source"><?php esc_html_e( 'Página origen', 'f-country-redirect' ); ?></label></th>
 				<td>
-					<?php
-					wp_dropdown_pages(
-						array(
-							'name'              => 'source_id',
-							'id'                => 'fcr_source',
-							'selected'          => (int) $fcr_editing['source_id'],
-							'show_option_none'  => __( '— Elegí una página —', 'f-country-redirect' ),
-							'option_none_value' => 0,
-						)
-					);
-					?>
-					<p class="description"><?php esc_html_e( 'Cuando un visitante abra esta página se evaluará la redirección.', 'f-country-redirect' ); ?></p>
+					<?php FCR_Admin::page_picker( 'source_id', (int) $fcr_editing['source_id'], 'fcr_source' ); ?>
+					<p class="description"><?php esc_html_e( 'Cuando un visitante abra esta página se evaluará la redirección. Escribí parte del título o el ID y elegí la página de la lista.', 'f-country-redirect' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -167,7 +150,7 @@ endif;
 					$fcr_def      = trim( (string) $fcr_editing['default_destination'] );
 					$fcr_def_page = is_numeric( $fcr_def ) ? (int) $fcr_def : 0;
 					$fcr_def_url  = ( '' !== $fcr_def && ! is_numeric( $fcr_def ) ) ? $fcr_def : '';
-					fcr_dest_fields( 'default_page', 'default_url', $fcr_def_page, $fcr_def_url );
+					fcr_dest_fields( 'default_page', 'default_url', $fcr_def_page, $fcr_def_url, 'fcr_default' );
 					?>
 					<p class="description"><?php esc_html_e( 'Elegí una página del sitio o ingresá una URL. Si cargás una URL, tiene prioridad. Dejá ambos vacíos para no redirigir por defecto.', 'f-country-redirect' ); ?></p>
 					<p class="description"><?php esc_html_e( 'Si elegís la misma página origen como destino, el visitante permanece en ella (no se redirige).', 'f-country-redirect' ); ?></p>

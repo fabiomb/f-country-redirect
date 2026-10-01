@@ -5,6 +5,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.6.0] - 2026-10-01
+
+### Rendimiento
+
+- La pantalla Reglas ya no genera una lista completa de páginas (`wp_dropdown_pages()`) por cada campo (origen, destino por defecto, cada grupo y la plantilla de grupo nuevo): en sitios con miles de páginas eran varios MB de HTML y una consulta por lista. Ahora cada campo es un buscador liviano y solo se carga el título de la página elegida ([#17](https://github.com/fabiomb/f-country-redirect/issues/17)).
+
+### Agregado
+
+- Selector de páginas con búsqueda (combobox accesible, JavaScript sin jQuery): buscá por título o ID (también `#ID`), hasta 20 resultados con estado si no está publicada, espera de 250 ms entre teclas, manejo con teclado (flechas, Enter, Escape) y lector de pantalla (`aria-activedescendant`, región `aria-live`). Funciona en los grupos agregados desde la plantilla. Los campos ocultos conservan los nombres de siempre (`source_id`, `default_page`, `fcr_page[]`), así el guardado de reglas no cambia ([#17](https://github.com/fabiomb/f-country-redirect/issues/17)).
+- Endpoint `admin-ajax.php?action=fcr_search_pages` (`q`, `post_type` —por ahora solo `page`, preparado para otros tipos—, `nonce`), que requiere el permiso de edición del tipo de contenido (`edit_pages`) y devuelve `id`, `title`, `status`, `status_label` y `permalink` ([#17](https://github.com/fabiomb/f-country-redirect/issues/17)).
+
 ## [1.5.0] - 2026-10-01
 
 ### Agregado

@@ -15,6 +15,18 @@ class FCR_Admin {
 	/** Transient that marks a local database download in progress. */
 	const UPDATE_LOCK = 'fcr_db_updating';
 
+	/** Nonce action of the page search endpoint. */
+	const SEARCH_NONCE = 'fcr_pages';
+
+	/** Max results of the page search. */
+	const SEARCH_LIMIT = 20;
+
+	/** Post types the page selector may search (pages only for now). */
+	const SEARCH_POST_TYPES = array( 'page' );
+
+	/** Post statuses offered by the page selector (shown with their label when not published). */
+	const SEARCH_STATUSES = array( 'publish', 'future', 'private', 'draft', 'pending' );
+
 	/**
 	 * Register hooks.
 	 *
@@ -29,6 +41,7 @@ class FCR_Admin {
 
 		add_action( 'wp_ajax_fcr_db_update', array( $this, 'ajax_update' ) );
 		add_action( 'wp_ajax_fcr_db_clear', array( $this, 'ajax_clear' ) );
+		add_action( 'wp_ajax_fcr_search_pages', array( $this, 'ajax_search_pages' ) );
 	}
 
 	/**
@@ -79,13 +92,18 @@ class FCR_Admin {
 			'fcr-admin',
 			'FCRAdmin',
 			array(
-				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'fcr_db' ),
-				'i18n'    => array(
-					'working' => __( 'Descargando e instalando base…', 'f-country-redirect' ),
-					'done'    => __( 'Listo.', 'f-country-redirect' ),
-					'error'   => __( 'Ocurrió un error.', 'f-country-redirect' ),
-					'confirm' => __( '¿Seguro que querés borrar la base local?', 'f-country-redirect' ),
+				'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
+				'nonce'      => wp_create_nonce( 'fcr_db' ),
+				'pagesNonce' => wp_create_nonce( self::SEARCH_NONCE ),
+				'i18n'       => array(
+					'working'   => __( 'Descargando e instalando base…', 'f-country-redirect' ),
+					'done'      => __( 'Listo.', 'f-country-redirect' ),
+					'error'     => __( 'Ocurrió un error.', 'f-country-redirect' ),
+					'confirm'   => __( '¿Seguro que querés borrar la base local?', 'f-country-redirect' ),
+					'searching' => __( 'Buscando…', 'f-country-redirect' ),
+					'noResults' => __( 'No se encontraron páginas.', 'f-country-redirect' ),
+					/* translators: %d: number of results. */
+					'results'   => __( '%d resultados. Usá las flechas para elegir.', 'f-country-redirect' ),
 				),
 			)
 		);
@@ -348,6 +366,118 @@ class FCR_Admin {
 		$this->refuse_while_updating();
 		FCR_Local_Db::delete();
 		wp_send_json_success( array( 'message' => __( 'Base local eliminada.', 'f-country-redirect' ) ) );
+	}
+
+	/**
+	 * AJAX: search pages by title (or ID) for the page selector of the rules screen.
+	 *
+	 * GET/POST params: nonce, q (text or numeric ID), post_type (default 'page'; only
+	 * SEARCH_POST_TYPES are accepted). Requires the post type's edit capability
+	 * (edit_pages for pages). Returns up to SEARCH_LIMIT items: id, title, status,
+	 * status_label, permalink.
+	 *
+	 * @return void
+	 */
+	public function ajax_search_pages() {
+		check_ajax_referer( self::SEARCH_NONCE, 'nonce' );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified above.
+		$post_type = isset( $_REQUEST['post_type'] ) ? sanitize_key( wp_unslash( $_REQUEST['post_type'] ) ) : 'page';
+		$type      = get_post_type_object( $post_type );
+		if ( ! $type || ! in_array( $post_type, self::SEARCH_POST_TYPES, true ) ) {
+			wp_send_json_error( array( 'message' => __( 'Tipo de contenido no válido.', 'f-country-redirect' ) ), 400 );
+		}
+		if ( ! current_user_can( $type->cap->edit_posts ) ) {
+			wp_send_json_error( array( 'message' => __( 'Permiso denegado.', 'f-country-redirect' ) ), 403 );
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified above.
+		$search = isset( $_REQUEST['q'] ) ? trim( sanitize_text_field( wp_unslash( $_REQUEST['q'] ) ) ) : '';
+		$found  = array();
+
+		// A numeric query also matches the ID (listed first).
+		$search_id = ltrim( $search, '#' );
+		if ( '' !== $search_id && ctype_digit( $search_id ) ) {
+			$post = get_post( (int) $search_id );
+			if ( $post && $post_type === $post->post_type && in_array( $post->post_status, self::SEARCH_STATUSES, true ) ) {
+				$found[ $post->ID ] = $post;
+			}
+		}
+
+		$args = array(
+			'post_type'              => $post_type,
+			'post_status'            => self::SEARCH_STATUSES,
+			'posts_per_page'         => self::SEARCH_LIMIT,
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+			'orderby'                => 'title',
+			'order'                  => 'ASC',
+		);
+		if ( '' !== $search ) {
+			$args['s']              = $search;
+			$args['search_columns'] = array( 'post_title' ); // WP 6.2+; older versions also search the content.
+		} else {
+			$args['orderby'] = 'modified'; // No text yet: most recently edited first.
+			$args['order']   = 'DESC';
+		}
+		$query = new WP_Query( $args );
+		foreach ( $query->posts as $post ) {
+			$found[ $post->ID ] = $post;
+		}
+
+		$items = array();
+		foreach ( array_slice( $found, 0, self::SEARCH_LIMIT, true ) as $post ) {
+			$status  = get_post_status_object( $post->post_status );
+			$items[] = array(
+				'id'           => (int) $post->ID,
+				'title'        => self::plain_title( $post ),
+				'status'       => $post->post_status,
+				'status_label' => $status ? $status->label : $post->post_status,
+				'permalink'    => (string) get_permalink( $post ),
+			);
+		}
+		wp_send_json_success( $items );
+	}
+
+	/**
+	 * Post title as plain text (entities decoded, tags removed) for the selector.
+	 *
+	 * @param WP_Post|int $post Post.
+	 * @return string
+	 */
+	private static function plain_title( $post ) {
+		$title = trim( html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES, 'UTF-8' ) );
+		return '' !== $title ? $title : __( '(sin título)', 'f-country-redirect' );
+	}
+
+	/**
+	 * Render the searchable page selector (combobox): a text input to search by title or
+	 * ID, a hidden input with the page ID under the original field name and the
+	 * currently selected page's label rendered server-side. admin.js drives it.
+	 *
+	 * @param string $name     Field name for the page ID (e.g. 'source_id', 'fcr_page[]').
+	 * @param int    $selected Selected page ID (0 for none).
+	 * @param string $input_id Optional id for the visible input (for a <label for>).
+	 * @return void
+	 */
+	public static function page_picker( $name, $selected = 0, $input_id = '' ) {
+		$selected = (int) $selected;
+		$label    = '';
+		if ( $selected > 0 ) {
+			$post  = get_post( $selected );
+			$label = $post ? sprintf( '%s (#%d)', self::plain_title( $post ), $selected ) : sprintf( '#%d', $selected );
+		}
+		?>
+		<span class="fcr-page-picker" data-post-type="page">
+			<input type="hidden" class="fcr-page-id" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $selected > 0 ? $selected : '' ); ?>" />
+			<input type="text" class="fcr-page-search"<?php echo '' !== $input_id ? ' id="' . esc_attr( $input_id ) . '"' : ' aria-label="' . esc_attr__( 'Página del sitio', 'f-country-redirect' ) . '"'; ?> value="<?php echo esc_attr( $label ); ?>" data-label="<?php echo esc_attr( $label ); ?>" placeholder="<?php esc_attr_e( 'Buscá una página por título o ID…', 'f-country-redirect' ); ?>" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" />
+			<?php // Mouse shortcut only: from the keyboard, emptying the field removes the selection. ?>
+			<button type="button" class="fcr-page-clear" tabindex="-1" aria-label="<?php esc_attr_e( 'Quitar la página elegida', 'f-country-redirect' ); ?>"<?php echo $selected > 0 ? '' : ' hidden'; ?>>&times;</button>
+			<ul class="fcr-page-results" role="listbox" hidden></ul>
+			<span class="screen-reader-text fcr-page-status" aria-live="polite"></span>
+		</span>
+		<?php
 	}
 
 	/**
