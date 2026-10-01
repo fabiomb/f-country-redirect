@@ -5,6 +5,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.9] - 2026-10-01
+
+### Corregido
+
+- Con “Tu página de inicio muestra: tus últimas entradas”, la portada ya no se toma como la página guardada en `page_on_front` (un valor viejo de cuando había una portada estática), así no se aplica por error la regla de esa página en la home ([#9](https://github.com/fabiomb/f-country-redirect/issues/9)).
+
 ## [1.1.8] - 2026-10-01
 
 ### Corregido

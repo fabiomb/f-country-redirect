@@ -80,7 +80,9 @@ class FCR_Plugin {
 	 * @return int
 	 */
 	public static function current_page_id() {
-		if ( is_front_page() ) {
+		// page_on_front is only meaningful when the front page shows a static page; with
+		// "latest posts" it may still hold a stale id and the home would match its rule.
+		if ( is_front_page() && 'page' === get_option( 'show_on_front' ) ) {
 			$front = (int) get_option( 'page_on_front' );
 			if ( $front ) {
 				return $front;
