@@ -127,7 +127,7 @@ $fcr_actions = array(
 			<table class="widefat striped fcr-diag-rules">
 				<thead><tr>
 					<th><?php esc_html_e( 'Regla', 'f-country-redirect' ); ?></th>
-					<th><?php esc_html_e( 'Página origen', 'f-country-redirect' ); ?></th>
+					<th><?php esc_html_e( 'Origen', 'f-country-redirect' ); ?></th>
 					<th><?php esc_html_e( 'Resultado', 'f-country-redirect' ); ?></th>
 				</tr></thead>
 				<tbody>
@@ -140,7 +140,7 @@ $fcr_actions = array(
 								if ( 'inactive' === $fcr_row['state'] ) {
 									esc_html_e( 'Regla inactiva.', 'f-country-redirect' );
 								} elseif ( 'shadowed' === $fcr_row['state'] ) {
-									esc_html_e( 'Sin efecto: otra regla activa anterior usa la misma página origen.', 'f-country-redirect' );
+									esc_html_e( 'Sin efecto: otra regla activa anterior usa el mismo origen.', 'f-country-redirect' );
 								} else {
 									echo esc_html( $fcr_actions[ $fcr_row['action'] ] );
 									if ( 'redirect' === $fcr_row['action'] ) {

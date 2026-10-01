@@ -92,8 +92,12 @@ class FCR_Plugin {
 				return $front;
 			}
 		}
-		$id = get_queried_object_id();
-		return (int) $id;
+		// Only a single post/page (or the posts page) is an ID source: on archives the
+		// queried object is a term or a user, whose id could collide with a post id.
+		if ( is_singular() || ( is_home() && (int) get_option( 'page_for_posts' ) ) ) {
+			return (int) get_queried_object_id();
+		}
+		return 0;
 	}
 
 	/**

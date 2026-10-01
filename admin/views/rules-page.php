@@ -16,6 +16,8 @@ $fcr_blank = array(
 	'enabled'             => true,
 	'name'                => '',
 	'source_id'           => 0,
+	'source_type'         => 'id',
+	'source_path'         => '',
 	'default_destination' => '',
 	'countries'           => array(),
 );
@@ -137,10 +139,24 @@ endif;
 				<td><label><input type="checkbox" name="enabled" value="1" <?php checked( ! empty( $fcr_editing['enabled'] ) ); ?> /> <?php esc_html_e( 'Regla activa', 'f-country-redirect' ); ?></label></td>
 			</tr>
 			<tr>
-				<th scope="row"><label for="fcr_source"><?php esc_html_e( 'Página origen', 'f-country-redirect' ); ?></label></th>
-				<td>
-					<?php FCR_Admin::page_picker( 'source_id', (int) $fcr_editing['source_id'], 'fcr_source' ); ?>
-					<p class="description"><?php esc_html_e( 'Cuando un visitante abra esta página se evaluará la redirección. Escribí parte del título o el ID y elegí la página de la lista.', 'f-country-redirect' ); ?></p>
+				<th scope="row"><?php esc_html_e( 'Origen', 'f-country-redirect' ); ?></th>
+				<td class="fcr-source">
+					<?php $fcr_by_path = 'path' === FCR_Rules::source_type( $fcr_editing ); ?>
+					<fieldset>
+						<legend class="screen-reader-text"><?php esc_html_e( 'Tipo de origen', 'f-country-redirect' ); ?></legend>
+						<label><input type="radio" name="source_type" value="id" <?php checked( ! $fcr_by_path ); ?> /> <?php esc_html_e( 'Una página, entrada o contenido', 'f-country-redirect' ); ?></label>
+						<label><input type="radio" name="source_type" value="path" <?php checked( $fcr_by_path ); ?> /> <?php esc_html_e( 'Una ruta de URL', 'f-country-redirect' ); ?></label>
+					</fieldset>
+					<div class="fcr-source-id"<?php echo $fcr_by_path ? ' hidden' : ''; ?>>
+						<label for="fcr_source" class="screen-reader-text"><?php esc_html_e( 'Contenido origen', 'f-country-redirect' ); ?></label>
+						<?php FCR_Admin::page_picker( 'source_id', (int) $fcr_editing['source_id'], 'fcr_source' ); ?>
+						<p class="description"><?php esc_html_e( 'Cuando un visitante abra este contenido (página, entrada o tipo de contenido público) se evaluará la redirección. Escribí parte del título o el ID y elegilo de la lista.', 'f-country-redirect' ); ?></p>
+					</div>
+					<div class="fcr-source-path"<?php echo $fcr_by_path ? '' : ' hidden'; ?>>
+						<label for="fcr_source_path" class="screen-reader-text"><?php esc_html_e( 'Ruta de origen', 'f-country-redirect' ); ?></label>
+						<input type="text" id="fcr_source_path" name="source_path" class="regular-text code" value="<?php echo esc_attr( FCR_Rules::source_path( $fcr_editing ) ); ?>" placeholder="/promo/" />
+						<p class="description"><?php esc_html_e( 'Ruta relativa al inicio del sitio, sin dominio ni query string: exacta (/promo/, la barra final no importa), prefijo (/tienda/* abarca /tienda/ y todo lo que está debajo) o, avanzado, una expresión regular entre # (#^/lp-\d+/$#) que se compara con la ruta tal como llega. Prioridad: contenido por ID, ruta exacta, prefijo más largo, expresión regular (la primera de la lista).', 'f-country-redirect' ); ?></p>
+					</div>
 				</td>
 			</tr>
 			<tr>
@@ -231,7 +247,7 @@ endif;
 				<?php foreach ( $fcr_rules as $rule ) : ?>
 					<tr>
 						<td><?php echo esc_html( $rule['name'] ? $rule['name'] : '—' ); ?></td>
-						<td><?php echo esc_html( fcr_destination_label( $rule['source_id'] ) ); ?></td>
+						<td><?php echo esc_html( FCR_Rules::source_label( $rule, 'fcr_destination_label' ) ); ?></td>
 						<td><?php echo esc_html( fcr_destination_label( $rule['default_destination'] ) ); ?></td>
 						<td>
 							<?php

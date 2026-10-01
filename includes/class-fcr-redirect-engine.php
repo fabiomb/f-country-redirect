@@ -33,6 +33,8 @@ class FCR_Redirect_Engine {
 	 *
 	 * @param array       $rule    Rule data.
 	 * @param string|null $country ISO country code (uppercase) or null.
+	 * @param array       $context Request context for path rules: page_id (post being viewed, 0
+	 *                             if none) and path (relative to the home path), used by the loop guard.
 	 * @return array {
 	 *     @type string      $action      'redirect' | 'stay' (destination is the source page) |
 	 *                                    'none' (no destination) | 'unavailable' (page not
@@ -41,8 +43,12 @@ class FCR_Redirect_Engine {
 	 *     @type string      $destination Matched destination value (page id or URL).
 	 * }
 	 */
-	public static function explain( array $rule, $country ) {
-		$page_id     = isset( $rule['source_id'] ) ? (int) $rule['source_id'] : 0;
+	public static function explain( array $rule, $country, array $context = array() ) {
+		// ID rules: the source page. Path rules: the page being viewed (if any) and the
+		// request path, so a destination that matches the same path rule is "stay".
+		$is_path     = 'path' === FCR_Rules::source_type( $rule );
+		$page_id     = $is_path ? (int) ( isset( $context['page_id'] ) ? $context['page_id'] : 0 ) : (int) ( isset( $rule['source_id'] ) ? $rule['source_id'] : 0 );
+		$path        = isset( $context['path'] ) ? (string) $context['path'] : '';
 		$destination = trim( (string) self::match_destination( $rule, $country ) );
 		$outcome     = array(
 			'action'      => 'none',
@@ -54,7 +60,7 @@ class FCR_Redirect_Engine {
 		}
 
 		// Loop guard: never redirect a page to itself (destination equal to the source means "stay").
-		if ( is_numeric( $destination ) && (int) $destination === $page_id ) {
+		if ( is_numeric( $destination ) && $page_id > 0 && (int) $destination === $page_id ) {
 			$outcome['action'] = 'stay';
 			return $outcome;
 		}
@@ -64,7 +70,7 @@ class FCR_Redirect_Engine {
 			$outcome['action'] = 'unavailable';
 			return $outcome;
 		}
-		if ( self::same_location( $target, $page_id ) ) {
+		if ( self::same_location( $target, $page_id ) || ( '' !== $path && self::same_path( $target, $path ) ) ) {
 			$outcome['action'] = 'stay';
 			return $outcome;
 		}
@@ -216,6 +222,50 @@ class FCR_Redirect_Engine {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether a target URL on this site points to the given request path (relative to
+	 * the home path, trailing-slash-insensitive).
+	 *
+	 * @param string $target Absolute URL.
+	 * @param string $path   Request path relative to the home path.
+	 * @return bool
+	 */
+	private static function same_path( $target, $path ) {
+		$home_host   = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$target_host = strtolower( (string) wp_parse_url( $target, PHP_URL_HOST ) );
+		if ( '' === $home_host || $home_host !== $target_host ) {
+			return false;
+		}
+		return FCR_Rules::normalize_path( FCR_Rules::relative_path( $target ) ) === FCR_Rules::normalize_path( $path );
+	}
+
+	/**
+	 * Redirect target for the current request (or a page id + relative path).
+	 *
+	 * @param int         $page_id Current post id (0 when not singular).
+	 * @param string|null $path    Request path relative to the home path.
+	 * @param string|null $country Country code.
+	 * @return array|null { rule: array, url: string } when a redirect applies.
+	 */
+	public static function resolve_request( $page_id, $path, $country ) {
+		$match = FCR_Rules::find_for_request( $page_id, $path );
+		if ( ! $match ) {
+			return null;
+		}
+		$outcome = self::explain(
+			$match['rule'],
+			$country,
+			array(
+				'page_id' => (int) $page_id,
+				'path'    => (string) $path,
+			)
+		);
+		return 'redirect' === $outcome['action'] ? array(
+			'rule' => $match['rule'],
+			'url'  => $outcome['url'],
+		) : null;
 	}
 
 	/**

@@ -36,8 +36,13 @@ class FCR_Rest {
 				'callback'            => array( $this, 'resolve' ),
 				'args'                => array(
 					'page_id' => array(
-						'required'          => true,
+						'default'           => 0,
 						'sanitize_callback' => 'absint',
+					),
+					// location.pathname of the page, for path rules (#22).
+					'path'    => array(
+						'default'           => '',
+						'sanitize_callback' => array( __CLASS__, 'sanitize_path' ),
 					),
 				),
 			)
@@ -58,7 +63,9 @@ class FCR_Rest {
 		}
 
 		$page_id = (int) $request->get_param( 'page_id' );
-		if ( ! FCR_Rules::find_by_source( $page_id ) ) {
+		$raw     = (string) $request->get_param( 'path' );
+		$path    = '' !== $raw ? FCR_Rules::relative_path( $raw ) : null;
+		if ( ! FCR_Rules::find_for_request( $page_id, $path ) ) {
 			return $this->respond( $response );
 		}
 
@@ -67,14 +74,29 @@ class FCR_Rest {
 			return $this->respond( $response );
 		}
 
-		$country              = FCR_Geolocation::resolve_country();
-		$response['redirect'] = FCR_Redirect_Engine::resolve( $page_id, $country );
-		if ( null !== $response['redirect'] ) {
-			$rule = FCR_Rules::find_by_source( $page_id );
-			FCR_Stats::record( $rule['id'], $country );
+		$country  = FCR_Geolocation::resolve_country();
+		$redirect = FCR_Redirect_Engine::resolve_request( $page_id, $path, $country );
+		if ( $redirect ) {
+			$response['redirect'] = $redirect['url'];
+			FCR_Stats::record( $redirect['rule']['id'], $country );
 		}
 
 		return $this->respond( $response );
+	}
+
+	/**
+	 * Sanitize the path parameter: an absolute path (no scheme/host), without query or
+	 * fragment, without control characters, at most 2048 characters.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string Path, or '' when invalid.
+	 */
+	public static function sanitize_path( $value ) {
+		$value = (string) $value;
+		if ( '' === $value || strlen( $value ) > 2048 || '/' !== $value[0] || 0 === strpos( $value, '//' ) || preg_match( '/[\x00-\x1F\x7F]/', $value ) ) {
+			return '';
+		}
+		return (string) strtok( $value, '?#' );
 	}
 
 	/**

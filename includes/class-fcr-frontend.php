@@ -83,12 +83,15 @@ class FCR_Frontend {
 	 * @return bool
 	 */
 	private static function visitor_can_edit( $page_id ) {
+		// Path rules outside a single post (archives…): anyone who can edit content.
+		$cap  = $page_id > 0 ? 'edit_post' : 'edit_posts';
+		$args = $page_id > 0 ? array( (int) $page_id ) : array();
 		if ( is_user_logged_in() ) {
-			return current_user_can( 'edit_post', (int) $page_id );
+			return current_user_can( $cap, ...$args );
 		}
 
 		$user_id = wp_validate_auth_cookie( '', 'logged_in' );
-		return $user_id && user_can( $user_id, 'edit_post', (int) $page_id );
+		return $user_id && user_can( $user_id, $cap, ...$args );
 	}
 
 	/**
@@ -105,16 +108,17 @@ class FCR_Frontend {
 		}
 
 		$page_id = FCR_Plugin::current_page_id();
-		$rule    = FCR_Rules::find_by_source( $page_id );
-		if ( ! $rule || self::is_excluded_visitor( $page_id ) ) {
+		$path    = FCR_Rules::current_path();
+		if ( ! FCR_Rules::find_for_request( $page_id, $path ) || self::is_excluded_visitor( $page_id ) ) {
 			return;
 		}
 
-		$country = FCR_Geolocation::resolve_country();
-		$target  = FCR_Redirect_Engine::resolve( $page_id, $country );
+		$country  = FCR_Geolocation::resolve_country();
+		$redirect = FCR_Redirect_Engine::resolve_request( $page_id, $path, $country );
 
-		if ( $target ) {
-			FCR_Stats::record( $rule['id'], $country );
+		if ( $redirect ) {
+			$target = $redirect['url'];
+			FCR_Stats::record( $redirect['rule']['id'], $country );
 			if ( FCR_Settings::get( 'preserve_query', true ) && ! empty( $_SERVER['QUERY_STRING'] ) ) {
 				// Raw on purpose: with_query() keeps the original encoding and escapes the result.
 				$query  = wp_unslash( $_SERVER['QUERY_STRING'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
@@ -156,7 +160,8 @@ class FCR_Frontend {
 		}
 
 		$page_id = FCR_Plugin::current_page_id();
-		if ( ! FCR_Rules::find_by_source( $page_id ) ) {
+		$match   = FCR_Rules::find_for_request( $page_id, FCR_Rules::current_path() );
+		if ( ! $match ) {
 			return;
 		}
 
@@ -168,6 +173,7 @@ class FCR_Frontend {
 		$config = array(
 			'endpoint'      => esc_url_raw( rest_url( 'f-country-redirect/v1/resolve' ) ),
 			'pageId'        => $page_id,
+			'byPath'        => 0 === strpos( $match['key'], 'path:' ), // Path rule: the script sends location.pathname.
 			'preserveQuery' => (bool) FCR_Settings::get( 'preserve_query', true ),
 			'dropParams'    => self::routing_query_vars(),
 			'antiFlicker'   => (bool) FCR_Settings::get( 'anti_flicker', true ),

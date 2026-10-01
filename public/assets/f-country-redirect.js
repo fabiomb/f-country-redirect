@@ -64,6 +64,11 @@
 			( FCountryRedirect.endpoint.indexOf( '?' ) === -1 ? '?' : '&' ) +
 			'page_id=' + encodeURIComponent( FCountryRedirect.pageId );
 
+		// Path rules (#22): the server matches the path of this URL, not a page id.
+		if ( FCountryRedirect.byPath ) {
+			url += '&path=' + encodeURIComponent( window.location.pathname );
+		}
+
 		// Forward the simulated country from the current URL (not from the cacheable HTML),
 		// so client mode behaves like server mode while testing. The server validates it.
 		var testCountry = new URLSearchParams( window.location.search ).get( 'fcr_country' );

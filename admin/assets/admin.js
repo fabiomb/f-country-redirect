@@ -5,8 +5,31 @@
 	document.addEventListener( 'DOMContentLoaded', function () {
 		initRepeater();
 		initPagePicker();
+		initSourceType();
 		initDatabase();
 	} );
+
+	/**
+	 * Rule source: show the content selector or the path field for the chosen type.
+	 */
+	function initSourceType() {
+		var cell = document.querySelector( '.fcr-source' );
+		if ( ! cell ) {
+			return;
+		}
+		function sync() {
+			var checked = cell.querySelector( 'input[name="source_type"]:checked' );
+			var byPath = checked && 'path' === checked.value;
+			cell.querySelector( '.fcr-source-id' ).hidden = byPath;
+			cell.querySelector( '.fcr-source-path' ).hidden = ! byPath;
+		}
+		cell.addEventListener( 'change', function ( e ) {
+			if ( 'source_type' === e.target.name ) {
+				sync();
+			}
+		} );
+		sync();
+	}
 
 	var pickerUid = 0;
 
@@ -187,7 +210,8 @@
 				}
 				var meta = document.createElement( 'span' );
 				meta.className = 'fcr-page-meta';
-				meta.textContent = '#' + item.id + ' · ' + pathOf( item.permalink );
+				meta.textContent = ( 'any' === p.picker.getAttribute( 'data-post-type' ) && item.type_label ? item.type_label + ' · ' : '' ) +
+					'#' + item.id + ' · ' + pathOf( item.permalink );
 				li.appendChild( meta );
 				p.list.appendChild( li );
 			} );

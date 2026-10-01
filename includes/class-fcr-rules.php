@@ -119,7 +119,12 @@ class FCR_Rules {
 		};
 
 		$source = isset( $rule['source_id'] ) ? (int) $rule['source_id'] : 0;
-		if ( $source <= 0 ) {
+		if ( 'path' === self::source_type( $rule ) ) {
+			$path_error = self::path_error( self::source_path( $rule ) );
+			if ( null !== $path_error ) {
+				$errors[] = $path_error;
+			}
+		} elseif ( $source <= 0 ) {
 			$errors[] = __( 'Elegí una página origen.', 'f-country-redirect' );
 		}
 
@@ -260,20 +265,26 @@ class FCR_Rules {
 			$merged[]   = $rule;
 		}
 
-		// Effective rule per source page: the first active one (see find_by_source()).
+		// Effective rule per source (page id or path): the first active one (see index()).
+		// Only ID sources take part in cycle detection: a path rule has no page to land on.
 		$effective = array();
 		$position  = null;
 		$others    = array();
-		$source    = (int) $rule['source_id'];
+		$key       = self::source_key( $rule );
+		$source    = 'path' === self::source_type( $rule ) ? 0 : (int) $rule['source_id'];
+		$seen      = array();
 		foreach ( $merged as $index => $item ) {
 			if ( empty( $item['enabled'] ) ) {
 				continue;
 			}
-			$item_source = (int) $item['source_id'];
-			if ( ! isset( $effective[ $item_source ] ) ) {
-				$effective[ $item_source ] = $item;
+			$item_key = self::source_key( $item );
+			if ( ! isset( $seen[ $item_key ] ) ) {
+				$seen[ $item_key ] = true;
+				if ( 'id' === self::source_type( $item ) ) {
+					$effective[ (int) $item['source_id'] ] = $item;
+				}
 			}
-			if ( $item_source === $source ) {
+			if ( $item_key === $key ) {
 				if ( $index === $rule_index ) {
 					$position = count( $others );
 				} else {
@@ -286,15 +297,15 @@ class FCR_Rules {
 		if ( $others ) {
 			$warnings[] = 0 === $position
 				/* translators: %s: names of the other rules. */
-				? sprintf( __( 'Otra regla activa usa la misma página origen (%s): solo se aplica esta, porque está primero; la otra no tiene efecto.', 'f-country-redirect' ), '«' . implode( '», «', $others ) . '»' )
+				? sprintf( __( 'Otra regla activa usa el mismo origen (%s): solo se aplica esta, porque está primero; la otra no tiene efecto.', 'f-country-redirect' ), '«' . implode( '», «', $others ) . '»' )
 				/* translators: %s: name of the rule that applies. */
-				: sprintf( __( 'La regla activa «%s» ya usa esta página origen y se aplica primero: esta regla no va a tener efecto mientras esa siga activa.', 'f-country-redirect' ), $others[0] );
+				: sprintf( __( 'La regla activa «%s» ya usa este origen y se aplica primero: esta regla no va a tener efecto mientras esa siga activa.', 'f-country-redirect' ), $others[0] );
 			if ( 0 !== $position ) {
 				return $warnings; // Shadowed: its destinations cannot create cycles.
 			}
 		}
 
-		return array_merge( $warnings, self::cycle_warnings( $source, $effective, $label ) );
+		return $source > 0 ? array_merge( $warnings, self::cycle_warnings( $source, $effective, $label ) ) : $warnings;
 	}
 
 	/**
@@ -405,7 +416,7 @@ class FCR_Rules {
 	}
 
 	/**
-	 * Find the first enabled rule whose source matches a page id.
+	 * Find the first enabled ID rule whose source matches a post id.
 	 *
 	 * @param int $page_id Page/post id.
 	 * @return array|null
@@ -415,14 +426,269 @@ class FCR_Rules {
 		if ( $page_id <= 0 ) {
 			return null;
 		}
-		foreach ( self::all() as $rule ) {
+		$index = self::index();
+		return isset( $index['ids'][ $page_id ] ) ? $index['ids'][ $page_id ] : null;
+	}
+
+	/**
+	 * Rule that applies to the current request (or to a page id + relative path).
+	 *
+	 * Precedence: ID rule > exact path > longest prefix wildcard > regex (first in list).
+	 *
+	 * @param int         $page_id Current post id (0 when not singular).
+	 * @param string|null $path    Request path relative to the home path (see relative_path()).
+	 * @return array|null { rule: array, key: string 'id:<n>' | 'path:<pattern>' }
+	 */
+	public static function find_for_request( $page_id, $path = null ) {
+		$rule = self::find_by_source( $page_id );
+		if ( $rule ) {
+			return array(
+				'rule' => $rule,
+				'key'  => self::source_key( $rule ),
+			);
+		}
+		if ( null === $path || '' === $path ) {
+			return null;
+		}
+
+		$index = self::index();
+		$norm  = self::normalize_path( $path );
+		$found = null;
+		if ( isset( $index['exact'][ $norm ] ) ) {
+			$found = $index['exact'][ $norm ];
+		} else {
+			foreach ( $index['prefix'] as $item ) { // Sorted longest first.
+				if ( '/' === $item['base'] || $norm === $item['base'] || 0 === strpos( $norm, $item['base'] . '/' ) ) {
+					$found = $item['rule'];
+					break;
+				}
+			}
+		}
+		if ( ! $found ) {
+			foreach ( $index['regex'] as $item ) {
+				if ( 1 === @preg_match( $item['pattern'], (string) $path ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+					$found = $item['rule'];
+					break;
+				}
+			}
+		}
+		return $found ? array(
+			'rule' => $found,
+			'key'  => self::source_key( $found ),
+		) : null;
+	}
+
+	/**
+	 * Lookup index of the enabled rules, rebuilt only when the rules change (per request).
+	 *
+	 * @return array { ids: int => rule, exact: path => rule, prefix: list, regex: list }
+	 */
+	private static function index() {
+		static $cache = array(
+			'hash'  => null,
+			'index' => null,
+		);
+		$rules = self::all();
+		$hash  = md5( serialize( $rules ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Cache key only.
+		if ( $hash === $cache['hash'] ) {
+			return $cache['index'];
+		}
+
+		$index = array(
+			'ids'    => array(),
+			'exact'  => array(),
+			'prefix' => array(),
+			'regex'  => array(),
+		);
+		$seen  = array();
+		foreach ( $rules as $position => $rule ) {
 			if ( empty( $rule['enabled'] ) ) {
 				continue;
 			}
-			if ( (int) $rule['source_id'] === $page_id ) {
-				return $rule;
+			$key = self::source_key( $rule );
+			if ( isset( $seen[ $key ] ) ) {
+				continue; // Only the first active rule of a source applies.
+			}
+			$seen[ $key ] = true;
+			if ( 'path' !== self::source_type( $rule ) ) {
+				if ( (int) $rule['source_id'] > 0 ) {
+					$index['ids'][ (int) $rule['source_id'] ] = $rule;
+				}
+				continue;
+			}
+			$pattern = self::source_path( $rule );
+			switch ( self::path_kind( $pattern ) ) {
+				case 'regex':
+					$index['regex'][] = array(
+						'pattern' => $pattern,
+						'rule'    => $rule,
+					);
+					break;
+				case 'prefix':
+					$index['prefix'][] = array(
+						'base'     => self::normalize_path( substr( $pattern, 0, -1 ) ),
+						'rule'     => $rule,
+						'position' => $position,
+					);
+					break;
+				case 'exact':
+					$index['exact'][ self::normalize_path( $pattern ) ] = $rule;
+					break;
 			}
 		}
+		usort(
+			$index['prefix'],
+			static function ( $a, $b ) {
+				$len = strlen( $b['base'] ) - strlen( $a['base'] );
+				return 0 !== $len ? $len : $a['position'] - $b['position'];
+			}
+		);
+
+		$cache = array(
+			'hash'  => $hash,
+			'index' => $index,
+		);
+		return $index;
+	}
+
+	/**
+	 * Source type of a rule: 'id' (default, also for rules saved before 1.12) or 'path'.
+	 *
+	 * @param array $rule Rule.
+	 * @return string
+	 */
+	public static function source_type( array $rule ) {
+		return ( isset( $rule['source_type'] ) && 'path' === $rule['source_type'] ) ? 'path' : 'id';
+	}
+
+	/**
+	 * Path pattern of a path rule.
+	 *
+	 * @param array $rule Rule.
+	 * @return string
+	 */
+	public static function source_path( array $rule ) {
+		return isset( $rule['source_path'] ) ? trim( (string) $rule['source_path'] ) : '';
+	}
+
+	/**
+	 * Key identifying a rule's source: 'id:<post id>' or 'path:<pattern>'.
+	 *
+	 * @param array $rule Rule.
+	 * @return string
+	 */
+	public static function source_key( array $rule ) {
+		if ( 'path' === self::source_type( $rule ) ) {
+			$pattern = self::source_path( $rule );
+			return 'path:' . ( 'regex' === self::path_kind( $pattern ) ? $pattern : self::normalize_path( rtrim( $pattern, '*' ) ) . ( 'prefix' === self::path_kind( $pattern ) ? '/*' : '' ) );
+		}
+		return 'id:' . (int) ( isset( $rule['source_id'] ) ? $rule['source_id'] : 0 );
+	}
+
+	/**
+	 * Human label of a rule's source.
+	 *
+	 * @param array         $rule       Rule.
+	 * @param callable|null $page_label Optional ( int ) => string.
+	 * @return string
+	 */
+	public static function source_label( array $rule, $page_label = null ) {
+		if ( 'path' === self::source_type( $rule ) ) {
+			$pattern = self::source_path( $rule );
+			/* translators: 1: path pattern, 2: kind (exacta, prefijo, regex). */
+			return sprintf( __( 'Ruta %1$s (%2$s)', 'f-country-redirect' ), $pattern, 'regex' === self::path_kind( $pattern ) ? __( 'regex', 'f-country-redirect' ) : ( 'prefix' === self::path_kind( $pattern ) ? __( 'prefijo', 'f-country-redirect' ) : __( 'exacta', 'f-country-redirect' ) ) );
+		}
+		$id = (int) ( isset( $rule['source_id'] ) ? $rule['source_id'] : 0 );
+		return is_callable( $page_label ) ? (string) call_user_func( $page_label, $id ) : '#' . $id;
+	}
+
+	/**
+	 * Kind of a path pattern: 'regex' (#...#flags), 'prefix' (ends with /*) or 'exact'.
+	 *
+	 * @param string $pattern Pattern.
+	 * @return string
+	 */
+	public static function path_kind( $pattern ) {
+		$pattern = (string) $pattern;
+		if ( '' !== $pattern && '#' === $pattern[0] ) {
+			return 'regex';
+		}
+		return '/*' === substr( $pattern, -2 ) ? 'prefix' : 'exact';
+	}
+
+	/**
+	 * Validate a path pattern.
+	 *
+	 * @param string $pattern Pattern.
+	 * @return string|null Error message, or null when valid.
+	 */
+	public static function path_error( $pattern ) {
+		$pattern = (string) $pattern;
+		if ( '' === $pattern ) {
+			return __( 'Ingresá la ruta de origen (por ejemplo /promo/ o /tienda/*).', 'f-country-redirect' );
+		}
+		if ( strlen( $pattern ) > 255 ) {
+			return __( 'La ruta de origen es demasiado larga (máximo 255 caracteres).', 'f-country-redirect' );
+		}
+		if ( 'regex' === self::path_kind( $pattern ) ) {
+			if ( ! preg_match( '/^#.+#[imsxuU]*$/s', $pattern ) ) {
+				return __( 'La expresión regular debe ir entre # y #, por ejemplo #^/lp-\d+/$#.', 'f-country-redirect' );
+			}
+			error_clear_last();
+			if ( false === @preg_match( $pattern, '/' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+				$last   = error_get_last();
+				$detail = $last ? preg_replace( '/^preg_match\(\): /', '', $last['message'] ) : (string) preg_last_error();
+				/* translators: 1: pattern, 2: PCRE error. */
+				return sprintf( __( 'La expresión regular %1$s no es válida (%2$s).', 'f-country-redirect' ), $pattern, $detail );
+			}
+			return null;
+		}
+		if ( '/' !== $pattern[0] ) {
+			return __( 'La ruta de origen debe empezar con / (por ejemplo /promo/).', 'f-country-redirect' );
+		}
+		if ( preg_match( '/[\s?#]/', $pattern ) ) {
+			return __( 'La ruta de origen no puede tener espacios, query string (?…) ni fragmento (#…).', 'f-country-redirect' );
+		}
+		if ( false !== strpos( substr( $pattern, 0, -2 ), '*' ) || ( '*' === substr( $pattern, -1 ) && '/*' !== substr( $pattern, -2 ) ) ) {
+			return __( 'El comodín * solo puede ir al final, después de una barra: /tienda/*.', 'f-country-redirect' );
+		}
 		return null;
+	}
+
+	/**
+	 * Normalize a path for comparisons: leading slash, no trailing slash ('/' for root).
+	 *
+	 * @param string $path Path.
+	 * @return string
+	 */
+	public static function normalize_path( $path ) {
+		return '/' . trim( (string) $path, '/' );
+	}
+
+	/**
+	 * Path of a URL or request URI relative to the home path (subdirectory installs:
+	 * '/wordpress/promo/?x=1' => '/promo/'), decoded, without query or fragment.
+	 *
+	 * @param string $uri Request URI, path or absolute URL.
+	 * @return string
+	 */
+	public static function relative_path( $uri ) {
+		$path = (string) wp_parse_url( (string) $uri, PHP_URL_PATH );
+		$path = rawurldecode( '' !== $path ? $path : '/' );
+		$home = untrailingslashit( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ) );
+		if ( '' !== $home && ( $path === $home || 0 === strpos( $path, $home . '/' ) ) ) {
+			$path = substr( $path, strlen( $home ) );
+		}
+		return '' === $path ? '/' : ( '/' === $path[0] ? $path : '/' . $path );
+	}
+
+	/**
+	 * Path of the current request relative to the home path.
+	 *
+	 * @return string
+	 */
+	public static function current_path() {
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only parsed and compared.
+		return self::relative_path( $uri );
 	}
 }

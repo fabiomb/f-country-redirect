@@ -146,10 +146,10 @@ class FCR_Diagnostics {
 		$rows      = array();
 		$effective = array();
 		foreach ( FCR_Rules::all() as $rule ) {
-			$source = isset( $rule['source_id'] ) ? (int) $rule['source_id'] : 0;
+			$source = FCR_Rules::source_key( $rule );
 			$row    = array(
 				'rule'         => $rule,
-				'source_label' => FCR_Admin::page_label( $source ),
+				'source_label' => FCR_Rules::source_label( $rule, array( 'FCR_Admin', 'page_label' ) ),
 				'state'        => 'active',
 				'action'       => '',
 				'url'          => null,
@@ -158,7 +158,7 @@ class FCR_Diagnostics {
 			if ( empty( $rule['enabled'] ) ) {
 				$row['state'] = 'inactive';
 			} elseif ( isset( $effective[ $source ] ) ) {
-				$row['state'] = 'shadowed'; // An earlier active rule uses the same source.
+				$row['state'] = 'shadowed'; // An earlier active rule uses the same source (page or path).
 			} else {
 				$effective[ $source ] = true;
 				$outcome              = FCR_Redirect_Engine::explain( $rule, $country );

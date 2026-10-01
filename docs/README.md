@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.11.0
+- **Versión:** 1.12.0
 - **Licencia:** MIT
 
 ---
@@ -107,11 +107,19 @@ La base descargada (~5-25 MB) no debe poder bajarse desde la web:
 
 ### 2.3 Reglas
 
-Cada regla define el comportamiento de una **página origen**:
+Cada regla define el comportamiento de un **origen**:
 
 - **Nombre:** etiqueta interna.
 - **Activa:** habilita o deshabilita la regla.
-- **Página origen:** cuando un visitante la abre, se evalúa la redirección.
+- **Origen:** cuando un visitante lo abre, se evalúa la redirección. Puede ser:
+  - **Una página, entrada o contenido** (por ID): cualquier tipo de contenido público (páginas, entradas, productos, otros CPT con `public => true`). El buscador muestra el tipo de cada resultado. Las reglas creadas antes de 1.12 son de este tipo y siguen funcionando sin cambios.
+  - **Una ruta de URL**, relativa al inicio del sitio (en una instalación en un subdirectorio como `/wordpress/`, la ruta `/promo/` corresponde a `/wordpress/promo/`), sin dominio ni query string:
+    - **exacta:** `/promo/` (la barra final no importa; distingue mayúsculas y minúsculas);
+    - **prefijo:** `/tienda/*` abarca `/tienda/` y todo lo que está debajo (`/tienda/zapatos/…`), pero no `/tiendas/`; `/*` abarca todo el sitio;
+    - **expresión regular** (avanzado): entre `#`, por ejemplo `#^/lp-\d+/$#`; se compara con la ruta decodificada tal como llega (con su barra final). Se valida al guardar y una expresión inválida no se acepta.
+  - **Prioridad** cuando varias reglas coinciden: contenido por ID > ruta exacta > prefijo más largo > expresión regular (la primera de la lista). Entre reglas con el mismo origen se aplica la primera activa.
+  - Las reglas por ruta funcionan también en archivos, categorías o URLs que no son un contenido. En ese caso la exclusión de usuarios que pueden editar se aplica a quien tenga `edit_posts`.
+  - Las reglas por ruta **no participan del hreflang automático** (2.6) ni de la detección de ciclos (no tienen una página a la que volver).
 - **Destino por defecto:** para cualquier país sin destino específico (dejalo vacío para no redirigir por defecto).
 - **Destinos por país:** grupos de códigos ISO de 2 letras (`US, CA, MX`) y/o **regiones** (`@EU`, `@LATAM`…) que apuntan a un destino.
 
@@ -146,7 +154,7 @@ La búsqueda usa `admin-ajax.php?action=fcr_search_pages` (parámetros `q`, `pos
 **Validación al guardar:**
 
 - **Errores** (la regla no se guarda y el formulario vuelve con lo que cargaste): falta la página origen; códigos que no son ISO 3166-1 válidos (con sugerencia para errores comunes, por ejemplo `UK` → `GB`, `EL` → `GR`; se acepta `XK` para Kosovo); grupo con países pero sin destino; grupo con destino pero sin países; el mismo país en dos grupos de la misma regla.
-- **Avisos** (la regla se guarda): una página destino **no publicada** o que ya no existe (mientras tanto esos visitantes no se redirigen); otra regla activa usa la misma página origen (solo se aplica la primera de la lista); posible **ciclo de redirección** entre reglas con destinos a páginas del sitio (A → B → A, o cadenas más largas), indicando para qué países ocurre. Las auto-referencias (permanecer) no cuentan como ciclo; los destinos con URL no se siguen.
+- **Avisos** (la regla se guarda): una página destino **no publicada** o que ya no existe (mientras tanto esos visitantes no se redirigen); otra regla activa usa el mismo origen (misma página o misma ruta; solo se aplica la primera de la lista); posible **ciclo de redirección** entre reglas con destinos a páginas del sitio (A → B → A, o cadenas más largas), indicando para qué países ocurre. Las auto-referencias (permanecer) no cuentan como ciclo; los destinos con URL no se siguen.
 
 ### 2.4 País provisto por el servidor / CDN
 
@@ -238,8 +246,9 @@ Visitante abre la página origen
 - El país se resuelve **siempre en el servidor** (por IP). El modo Cliente solo cambia *dónde* se dispara la redirección, para no romper la caché de página.
 - **Solo páginas publicadas:** si una página destino deja de estar publicada (borrador, programada, privada, papelera), no se redirige a ella: el visitante se queda en la página origen en lugar de recibir un 404.
 - **Prevención de loops:** nunca se redirige una página hacia sí misma (comparación por ID y por URL canónica de la página origen: host, ruta y query string normalizados). Que el destino sea la misma página origen significa "quedarse".
-- **Endpoint REST** (lo usa el modo Cliente): `GET /wp-json/f-country-redirect/v1/resolve?page_id=ID` → `{ "redirect": "https://…" | null }`.
-  - Parámetros: `page_id` (obligatorio, la página origen) y `fcr_country` (opcional, solo con Modo de prueba activo).
+- **Endpoint REST** (lo usa el modo Cliente): `GET /wp-json/f-country-redirect/v1/resolve?page_id=ID[&path=/ruta/]` → `{ "redirect": "https://…" | null }`.
+  - Parámetros: `page_id` (el contenido que se está viendo, `0` si no es uno), `path` (solo para reglas por ruta: el script manda `location.pathname`; se acepta únicamente una ruta absoluta sin dominio, se recortan query y fragmento) y `fcr_country` (opcional, solo con Modo de prueba activo).
+  - **Anti-loop de reglas por ruta:** si el destino es una URL del sitio cuya ruta es la misma que la del pedido (por ejemplo `/tienda/*` → `/tienda/ar/` visto desde `/tienda/ar/`), se considera “permanecer”.
   - Aplica las mismas exclusiones que el modo Servidor: bots y usuarios que pueden editar la página (detectados por la cookie de sesión, sin nonce).
   - **Todas** las respuestas, incluso `{"redirect":null}`, se envían con `Cache-Control: no-store, max-age=0` y los encabezados no-cache de WordPress, para que ningún CDN las guarde.
   - El destino no incluye los parámetros de la página: el script los agrega en el navegador si **Conservar parámetros de la URL** está activo.

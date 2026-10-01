@@ -5,6 +5,25 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.12.0] - 2026-10-01
+
+### Agregado
+
+- Orígenes más allá de las páginas: una regla puede tener como origen **cualquier contenido público** por ID (páginas, entradas, productos y otros CPT con `public => true`) o una **ruta de URL** relativa al inicio del sitio: exacta (`/promo/`, sin importar la barra final), prefijo (`/tienda/*`) o, avanzado, una expresión regular (`#^/lp-\d+/$#`) validada al guardar. Funciona en instalaciones en subdirectorio ([#22](https://github.com/fabiomb/f-country-redirect/issues/22)).
+- Prioridad cuando varias reglas coinciden: contenido por ID > ruta exacta > prefijo más largo > expresión regular (la primera de la lista). Nuevo `FCR_Rules::find_for_request()` con un índice por request; `find_by_source()` sigue disponible ([#22](https://github.com/fabiomb/f-country-redirect/issues/22)).
+- Campos de regla `source_type` (`id` por defecto | `path`) y `source_path`; las reglas existentes (sin `source_type`) siguen funcionando sin migración ([#22](https://github.com/fabiomb/f-country-redirect/issues/22)).
+- Modo cliente: para reglas por ruta el script envía `path` (`location.pathname`) al endpoint REST, que lo valida (solo rutas absolutas sin dominio, sin query ni fragmento). `page_id` deja de ser obligatorio ([#22](https://github.com/fabiomb/f-country-redirect/issues/22)).
+- El buscador de origen busca en todos los tipos de contenido públicos que el usuario puede editar (`post_type=any`) y muestra el tipo de cada resultado; los destinos siguen siendo páginas ([#22](https://github.com/fabiomb/f-country-redirect/issues/22)).
+
+### Cambiado
+
+- Anti-loop de reglas por ruta: un destino del sitio con la misma ruta que el pedido se considera “permanecer” (por ejemplo `/tienda/*` → `/tienda/ar/`) ([#22](https://github.com/fabiomb/f-country-redirect/issues/22)).
+- Los avisos de origen duplicado, Diagnóstico y la lista de reglas usan el origen (página o ruta); el hreflang automático y la detección de ciclos siguen considerando solo las reglas por ID ([#22](https://github.com/fabiomb/f-country-redirect/issues/22)).
+
+### Corregido
+
+- En archivos (categorías, etiquetas, autores) el ID del objeto consultado ya no se toma como ID de contenido: antes un término o usuario con el mismo número que una página origen podía disparar su regla ([#22](https://github.com/fabiomb/f-country-redirect/issues/22)).
+
 ## [1.11.0] - 2026-10-01
 
 ### Agregado

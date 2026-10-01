@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.11.0
+Stable tag: 1.12.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -44,7 +44,7 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.11.0 =
-* hreflang automatico opcional entre la pagina origen (x-default) y sus destinos por pais, con idioma por grupo o idioma por defecto.
+= 1.12.0 =
+* Origenes mas alla de las paginas: cualquier contenido publico por ID o una ruta de URL (exacta, prefijo /tienda/* o expresion regular), tambien en modo cliente.
 
 Historial completo en CHANGELOG.md.

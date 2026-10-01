@@ -21,8 +21,8 @@ class FCR_Admin {
 	/** Max results of the page search. */
 	const SEARCH_LIMIT = 20;
 
-	/** Post types the page selector may search (pages only for now). */
-	const SEARCH_POST_TYPES = array( 'page' );
+	/** Post types the destination selector searches (sources accept any public type, see search_post_types()). */
+	const DESTINATION_POST_TYPES = array( 'page' );
 
 	/** Post statuses offered by the page selector (shown with their label when not published). */
 	const SEARCH_STATUSES = array( 'publish', 'future', 'private', 'draft', 'pending' );
@@ -243,11 +243,15 @@ class FCR_Admin {
 			);
 		}
 
-		$rule = array(
+		$by_path = isset( $_POST['source_type'] ) && 'path' === $_POST['source_type'];
+		$rule    = array(
 			'id'                  => $id,
 			'enabled'             => ! empty( $_POST['enabled'] ),
 			'name'                => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
-			'source_id'           => isset( $_POST['source_id'] ) ? absint( $_POST['source_id'] ) : 0,
+			'source_type'         => $by_path ? 'path' : 'id',
+			'source_id'           => ! $by_path && isset( $_POST['source_id'] ) ? absint( $_POST['source_id'] ) : 0,
+			// Raw-ish on purpose: sanitize_text_field() would remove %xx octets from patterns.
+			'source_path'         => $by_path && isset( $_POST['source_path'] ) ? trim( preg_replace( '/[\x00-\x1F\x7F]/', '', wp_strip_all_tags( wp_unslash( $_POST['source_path'] ) ) ) ) : '',
 			'default_destination' => $this->resolve_destination(
 				isset( $_POST['default_url'] ) ? wp_unslash( $_POST['default_url'] ) : '',
 				isset( $_POST['default_page'] ) ? $_POST['default_page'] : 0
@@ -379,11 +383,11 @@ class FCR_Admin {
 	/**
 	 * AJAX: search pages by title (or ID) for the page selector of the rules screen.
 	 *
-	 * GET/POST params: nonce, q (text or numeric ID), post_type (default 'page'; only
-	 * SEARCH_POST_TYPES are accepted), context ('source' default, or 'destination':
-	 * only published pages, since visitors cannot see the others). Requires the post
-	 * type's edit capability (edit_pages for pages). Returns up to SEARCH_LIMIT items:
-	 * id, title, status, status_label, permalink.
+	 * GET/POST params: nonce, q (text or numeric ID), post_type (default 'page': a public
+	 * post type, or 'any' for every public type the user can edit), context ('source'
+	 * default, or 'destination': only published pages, since visitors cannot see the
+	 * others). Requires each type's edit capability (edit_pages for pages). Returns up to
+	 * SEARCH_LIMIT items: id, title, type, type_label, status, status_label, permalink.
 	 *
 	 * @return void
 	 */
@@ -396,11 +400,24 @@ class FCR_Admin {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Verified above.
 		$post_type = isset( $_REQUEST['post_type'] ) ? sanitize_key( wp_unslash( $_REQUEST['post_type'] ) ) : 'page';
-		$type      = get_post_type_object( $post_type );
-		if ( ! $type || ! in_array( $post_type, self::SEARCH_POST_TYPES, true ) ) {
+		$allowed   = 'destination' === $context ? self::DESTINATION_POST_TYPES : array_keys( self::search_post_types() );
+		if ( 'any' === $post_type && 'destination' !== $context ) {
+			$types = $allowed;
+		} elseif ( in_array( $post_type, $allowed, true ) && get_post_type_object( $post_type ) ) {
+			$types = array( $post_type );
+		} else {
 			wp_send_json_error( array( 'message' => __( 'Tipo de contenido no válido.', 'f-country-redirect' ) ), 400 );
 		}
-		if ( ! current_user_can( $type->cap->edit_posts ) ) {
+		// Only the types this user can edit.
+		$types = array_values(
+			array_filter(
+				$types,
+				static function ( $name ) {
+					return current_user_can( get_post_type_object( $name )->cap->edit_posts );
+				}
+			)
+		);
+		if ( ! $types ) {
 			wp_send_json_error( array( 'message' => __( 'Permiso denegado.', 'f-country-redirect' ) ), 403 );
 		}
 
@@ -412,13 +429,13 @@ class FCR_Admin {
 		$search_id = ltrim( $search, '#' );
 		if ( '' !== $search_id && ctype_digit( $search_id ) ) {
 			$post = get_post( (int) $search_id );
-			if ( $post && $post_type === $post->post_type && in_array( $post->post_status, $statuses, true ) ) {
+			if ( $post && in_array( $post->post_type, $types, true ) && in_array( $post->post_status, $statuses, true ) ) {
 				$found[ $post->ID ] = $post;
 			}
 		}
 
 		$args = array(
-			'post_type'              => $post_type,
+			'post_type'              => $types,
 			'post_status'            => $statuses,
 			'posts_per_page'         => self::SEARCH_LIMIT,
 			'no_found_rows'          => true,
@@ -442,15 +459,33 @@ class FCR_Admin {
 		$items = array();
 		foreach ( array_slice( $found, 0, self::SEARCH_LIMIT, true ) as $post ) {
 			$status  = get_post_status_object( $post->post_status );
+			$ptype   = get_post_type_object( $post->post_type );
 			$items[] = array(
 				'id'           => (int) $post->ID,
 				'title'        => self::plain_title( $post ),
+				'type'         => $post->post_type,
+				'type_label'   => $ptype ? $ptype->labels->singular_name : $post->post_type,
 				'status'       => $post->post_status,
 				'status_label' => $status ? $status->label : $post->post_status,
 				'permalink'    => (string) get_permalink( $post ),
 			);
 		}
 		wp_send_json_success( $items );
+	}
+
+	/**
+	 * Public post types a rule source can be (attachments excluded): name => label.
+	 *
+	 * @return string[]
+	 */
+	public static function search_post_types() {
+		$types = array();
+		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $name => $object ) {
+			if ( 'attachment' !== $name ) {
+				$types[ $name ] = $object->labels->singular_name;
+			}
+		}
+		return $types;
 	}
 
 	/**
@@ -472,10 +507,12 @@ class FCR_Admin {
 	 * @param string $name     Field name for the page ID (e.g. 'source_id', 'fcr_page[]').
 	 * @param int    $selected Selected page ID (0 for none).
 	 * @param string $input_id Optional id for the visible input (for a <label for>).
-	 * @param string $context  'source' (any status) or 'destination' (published pages only).
+	 * @param string $context  'source' (any status, any public post type) or 'destination'
+	 *                         (published pages only).
 	 * @return void
 	 */
 	public static function page_picker( $name, $selected = 0, $input_id = '', $context = 'source' ) {
+		$post_type = 'destination' === $context ? 'page' : 'any';
 		$selected = (int) $selected;
 		$label    = '';
 		if ( $selected > 0 ) {
@@ -483,9 +520,9 @@ class FCR_Admin {
 			$label = $post ? sprintf( '%s (#%d)', self::plain_title( $post ), $selected ) : sprintf( '#%d', $selected );
 		}
 		?>
-		<span class="fcr-page-picker" data-post-type="page" data-context="<?php echo 'destination' === $context ? 'destination' : 'source'; ?>">
+		<span class="fcr-page-picker" data-post-type="<?php echo esc_attr( $post_type ); ?>" data-context="<?php echo 'destination' === $context ? 'destination' : 'source'; ?>">
 			<input type="hidden" class="fcr-page-id" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $selected > 0 ? $selected : '' ); ?>" />
-			<input type="text" class="fcr-page-search"<?php echo '' !== $input_id ? ' id="' . esc_attr( $input_id ) . '"' : ' aria-label="' . esc_attr__( 'Página del sitio', 'f-country-redirect' ) . '"'; ?> value="<?php echo esc_attr( $label ); ?>" data-label="<?php echo esc_attr( $label ); ?>" placeholder="<?php esc_attr_e( 'Buscá una página por título o ID…', 'f-country-redirect' ); ?>" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" />
+			<input type="text" class="fcr-page-search"<?php echo '' !== $input_id ? ' id="' . esc_attr( $input_id ) . '"' : ' aria-label="' . esc_attr__( 'Página del sitio', 'f-country-redirect' ) . '"'; ?> value="<?php echo esc_attr( $label ); ?>" data-label="<?php echo esc_attr( $label ); ?>" placeholder="<?php echo esc_attr( 'any' === $post_type ? __( 'Buscá por título o ID (páginas, entradas…)', 'f-country-redirect' ) : __( 'Buscá una página por título o ID…', 'f-country-redirect' ) ); ?>" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" />
 			<?php // Mouse shortcut only: from the keyboard, emptying the field removes the selection. ?>
 			<button type="button" class="fcr-page-clear" tabindex="-1" aria-label="<?php esc_attr_e( 'Quitar la página elegida', 'f-country-redirect' ); ?>"<?php echo $selected > 0 ? '' : ' hidden'; ?>>&times;</button>
 			<ul class="fcr-page-results" role="listbox" hidden></ul>
