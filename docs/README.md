@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.1.7
+- **Versión:** 1.1.8
 - **Licencia:** MIT
 
 ---
@@ -33,7 +33,7 @@ Menú lateral **F Country Redirect**, con tres pestañas:
 | **Código de redirección** | `302` (temporal) o `301` (permanente). |
 | **Confiar en proxy** | Usa cabeceras `CF-Connecting-IP` / `X-Forwarded-For` / `X-Real-IP` (activá solo detrás de Cloudflare o proxy propio). Las cabeceras solo se aceptan si la conexión viene de un **proxy de confianza**. |
 | **Proxies de confianza** | Qué se considera proxy de confianza: rangos de **Cloudflare** (activado por defecto, filtrable con `fcr_cloudflare_ranges`), redes **privadas/locales** (10/8, 172.16/12, 192.168/16, 127/8, ::1, fc00::/7, fe80::/10; activado por defecto) y una lista propia de IPs o rangos CIDR (IPv4/IPv6, uno por línea o separados por coma). |
-| **No redirigir a administradores** | Permite que los admins naveguen el sitio sin ser redirigidos. |
+| **No redirigir a usuarios que pueden editar la página** | Los usuarios que pueden editar la página origen (editores, administradores, su autor) la navegan sin ser redirigidos. Las vistas previas y el Personalizador nunca redirigen. Filtro `fcr_skip_visitor` (`bool $skip`, `int $page_id`) para ajustar la exclusión. |
 | **No redirigir a bots** | Evita redirigir crawlers (SEO / previews). |
 | **Conservar parámetros de la URL** | Activado por defecto. Al redirigir se agregan al destino los parámetros de la URL del visitante (`utm_*`, `gclid`, etc.), salvo `fcr_country`, las variables de ruteo de WordPress (por ejemplo `page_id` con permalinks planos) y los que el destino ya tenga (gana el valor del destino). En modo Cliente lo hace el script en el navegador y también conserva el `#hash`. |
 | **Modo de prueba** | Permite simular el país con `?fcr_country=XX` en la URL (ver sección 3.1). |
@@ -122,7 +122,7 @@ Para probar reglas sin depender de tu IP real:
 2. Abrí una página origen agregando el parámetro `?fcr_country=XX` con el código ISO de 2 letras. Ejemplos:
    - `https://midominio.com/landing/?fcr_country=US`
    - `https://midominio.com/landing/?fcr_country=AR`
-3. El plugin actúa como si el visitante viniera de ese país: **ignora la IP** y también las exclusiones de admin/bots, así ves la redirección real.
+3. El plugin actúa como si el visitante viniera de ese país: **ignora la IP** y también las exclusiones de editores/bots, así ves la redirección real.
 
 Funciona en ambos modos de caché: en modo Cliente, el script lee el parámetro de la URL del navegador y lo reenvía automáticamente al endpoint REST (no queda guardado en el HTML cacheado).
 
@@ -133,8 +133,8 @@ Funciona en ambos modos de caché: en modo Cliente, el script lee el parámetro 
 Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP puede quedar "congelada" en el HTML cacheado. Para evitarlo:
 
 1. En **Ajustes → Modo de caché**, elegí **Cliente (JavaScript + REST)**.
-2. El script se encola en **todas** las páginas que son origen de una regla, sin importar quién genere la caché (visitante, bot o administrador), y consulta el endpoint REST, que no se cachea.
-3. Las exclusiones de bots y administradores se aplican **en el endpoint REST**, por visitante. Los administradores se detectan por la cookie de sesión de WordPress aunque la llamada no lleve nonce.
+2. El script se encola en **todas** las páginas que son origen de una regla, sin importar quién genere la caché (visitante, bot o editor), y consulta el endpoint REST, que no se cachea.
+3. Las exclusiones de bots y de usuarios que pueden editar la página se aplican **en el endpoint REST**, por visitante. Esos usuarios se detectan por la cookie de sesión de WordPress aunque la llamada no lleve nonce. El script no se encola en vistas previas ni en el Personalizador.
 
 ## 5. Fuentes de datos
 

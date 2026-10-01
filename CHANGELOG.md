@@ -5,6 +5,20 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.8] - 2026-10-01
+
+### Corregido
+
+- Las vistas previas y el Personalizador ya no redirigen (modo servidor) ni encolan el script (modo cliente), así los editores pueden previsualizar la página origen ([#8](https://github.com/fabiomb/f-country-redirect/issues/8)).
+
+### Cambiado
+
+- La exclusión “No redirigir a administradores” ahora excluye a cualquier usuario que pueda editar la página origen (`edit_post`): editores, administradores y su autor. Se mantiene la clave de ajuste `skip_logged_in` y se renombró la etiqueta ([#8](https://github.com/fabiomb/f-country-redirect/issues/8)).
+
+### Agregado
+
+- Filtro `fcr_skip_visitor` (`bool $skip`, `int $page_id`) para ajustar la exclusión de visitantes ([#8](https://github.com/fabiomb/f-country-redirect/issues/8)).
+
 ## [1.1.7] - 2026-10-01
 
 ### Corregido

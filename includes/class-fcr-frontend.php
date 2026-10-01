@@ -39,45 +39,54 @@ class FCR_Frontend {
 		if ( ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || is_feed() || is_robots() || is_trackback() ) {
 			return false;
 		}
+		// Editors previewing a draft or using the Customizer must see the page itself.
+		if ( is_preview() || is_customize_preview() ) {
+			return false;
+		}
 		return true;
 	}
 
 	/**
-	 * Whether the current visitor must be left alone (administrators, bots).
+	 * Whether the current visitor must be left alone (users who can edit the page, bots).
 	 *
 	 * Shared by the server redirect and the REST endpoint so both apply the same rules.
 	 *
+	 * @param int $page_id Source page id.
 	 * @return bool
 	 */
-	public static function is_excluded_visitor() {
+	public static function is_excluded_visitor( $page_id ) {
 		// While simulating, bypass the audience guards so the tester sees the redirect.
 		if ( FCR_Geolocation::simulated_country() ) {
 			return false;
 		}
 
-		if ( FCR_Settings::get( 'skip_logged_in', true ) && self::visitor_is_admin() ) {
-			return true;
-		}
-		if ( FCR_Settings::get( 'skip_bots', true ) && FCR_Plugin::is_bot() ) {
-			return true;
-		}
-		return false;
+		$skip = ( FCR_Settings::get( 'skip_logged_in', true ) && self::visitor_can_edit( $page_id ) )
+			|| ( FCR_Settings::get( 'skip_bots', true ) && FCR_Plugin::is_bot() );
+
+		/**
+		 * Filter whether the current visitor is excluded from the redirect.
+		 *
+		 * @param bool $skip    Whether to skip the redirect.
+		 * @param int  $page_id Source page id.
+		 */
+		return (bool) apply_filters( 'fcr_skip_visitor', $skip, (int) $page_id );
 	}
 
 	/**
-	 * Whether the visitor is an administrator.
+	 * Whether the visitor can edit the source page (editors, administrators, its author).
 	 *
 	 * REST requests without a nonce run as user 0, so fall back to the logged_in cookie.
 	 *
+	 * @param int $page_id Source page id.
 	 * @return bool
 	 */
-	private static function visitor_is_admin() {
+	private static function visitor_can_edit( $page_id ) {
 		if ( is_user_logged_in() ) {
-			return current_user_can( 'manage_options' );
+			return current_user_can( 'edit_post', (int) $page_id );
 		}
 
 		$user_id = wp_validate_auth_cookie( '', 'logged_in' );
-		return $user_id && user_can( $user_id, 'manage_options' );
+		return $user_id && user_can( $user_id, 'edit_post', (int) $page_id );
 	}
 
 	/**
@@ -89,12 +98,12 @@ class FCR_Frontend {
 		if ( 'server' !== FCR_Settings::get( 'cache_mode', 'server' ) ) {
 			return;
 		}
-		if ( ! $this->is_request_eligible() || self::is_excluded_visitor() ) {
+		if ( ! $this->is_request_eligible() ) {
 			return;
 		}
 
 		$page_id = FCR_Plugin::current_page_id();
-		if ( ! FCR_Rules::find_by_source( $page_id ) ) {
+		if ( ! FCR_Rules::find_by_source( $page_id ) || self::is_excluded_visitor( $page_id ) ) {
 			return;
 		}
 

@@ -63,7 +63,7 @@ class FCR_Rest {
 		}
 
 		// Same audience rules as server mode (admins, bots), evaluated per visitor.
-		if ( FCR_Frontend::is_excluded_visitor() ) {
+		if ( FCR_Frontend::is_excluded_visitor( $page_id ) ) {
 			return $this->respond( $response );
 		}
 

@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.1.7
+Stable tag: 1.1.8
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -21,7 +21,7 @@ Caracteristicas:
   * ipinfo.io API (tiempo real con token).
   * Base local MMDB en disco (ipinfo o MaxMind GeoLite2), leida directamente sin importar a MySQL.
 * Modo de cache: redireccion en el servidor (PHP) o en el cliente (JavaScript + REST) para convivir con plugins de cache de paginas.
-* Prevencion de loops, exclusion de bots y de administradores, y cache de resultados IP -> pais.
+* Prevencion de loops, exclusion de bots y de usuarios que pueden editar la pagina, y cache de resultados IP -> pais.
 
 == Installation ==
 
@@ -43,8 +43,8 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.1.7 =
-* Corregido: un error de la API de ipinfo (timeout, 429, etc.) ya no se cachea como "sin pais" durante todo el TTL; se cachea 60 segundos y se muestra en Ajustes y en las pantallas del plugin.
-* Rendimiento: timeout de 2 s y circuit breaker de 5 minutos tras 5 errores seguidos.
+= 1.1.8 =
+* Corregido: las vistas previas y el Personalizador no redirigen; los usuarios que pueden editar la pagina origen (editores, administradores) no son redirigidos.
+* Agregado: filtro fcr_skip_visitor.
 
 Historial completo en CHANGELOG.md.

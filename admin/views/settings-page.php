@@ -102,7 +102,7 @@ $cr = FCR_Settings::all();
 				<th scope="row"><?php esc_html_e( 'Opciones', 'f-country-redirect' ); ?></th>
 				<td>
 					<label><input type="checkbox" name="trust_proxy" value="1" <?php checked( $cr['trust_proxy'] ); ?> /> <?php esc_html_e( 'Confiar en cabeceras de proxy (Cloudflare / X-Forwarded-For)', 'f-country-redirect' ); ?></label><br />
-					<label><input type="checkbox" name="skip_logged_in" value="1" <?php checked( $cr['skip_logged_in'] ); ?> /> <?php esc_html_e( 'No redirigir a administradores', 'f-country-redirect' ); ?></label><br />
+					<label><input type="checkbox" name="skip_logged_in" value="1" <?php checked( $cr['skip_logged_in'] ); ?> /> <?php esc_html_e( 'No redirigir a usuarios que pueden editar la página (editores y administradores)', 'f-country-redirect' ); ?></label><br />
 					<label><input type="checkbox" name="skip_bots" value="1" <?php checked( $cr['skip_bots'] ); ?> /> <?php esc_html_e( 'No redirigir a bots / crawlers', 'f-country-redirect' ); ?></label><br />
 					<label><input type="checkbox" name="preserve_query" value="1" <?php checked( $cr['preserve_query'] ); ?> /> <?php esc_html_e( 'Conservar parámetros de la URL (utm_*, gclid…) al redirigir', 'f-country-redirect' ); ?></label>
 				</td>
@@ -126,7 +126,7 @@ $cr = FCR_Settings::all();
 				<td>
 					<label><input type="checkbox" name="test_mode" value="1" <?php checked( $cr['test_mode'] ); ?> /> <?php esc_html_e( 'Permitir simular el país con el parámetro de URL ?fcr_country=XX', 'f-country-redirect' ); ?></label>
 					<p class="description">
-						<?php esc_html_e( 'Con esto activo, agregar ?fcr_country=US a una página origen fuerza la redirección como si el visitante fuera de ese país (ignora la IP y las exclusiones de admin/bots). Desactivalo en producción.', 'f-country-redirect' ); ?>
+						<?php esc_html_e( 'Con esto activo, agregar ?fcr_country=US a una página origen fuerza la redirección como si el visitante fuera de ese país (ignora la IP y las exclusiones de editores/bots). Desactivalo en producción.', 'f-country-redirect' ); ?>
 					</p>
 				</td>
 			</tr>
