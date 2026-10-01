@@ -10,9 +10,11 @@
 		( FCountryRedirect.endpoint.indexOf( '?' ) === -1 ? '?' : '&' ) +
 		'page_id=' + encodeURIComponent( FCountryRedirect.pageId );
 
-	// Forward the simulated country so client mode behaves like server mode while testing.
-	if ( FCountryRedirect.testCountry ) {
-		url += '&fcr_country=' + encodeURIComponent( FCountryRedirect.testCountry );
+	// Forward the simulated country from the current URL (not from the cacheable HTML),
+	// so client mode behaves like server mode while testing. The server validates it.
+	var testCountry = new URLSearchParams( window.location.search ).get( 'fcr_country' );
+	if ( testCountry ) {
+		url += '&fcr_country=' + encodeURIComponent( testCountry );
 	}
 
 	fetch( url, { credentials: 'same-origin' } )

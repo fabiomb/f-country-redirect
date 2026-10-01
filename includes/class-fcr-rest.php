@@ -54,23 +54,41 @@ class FCR_Rest {
 		$response = array( 'redirect' => null );
 
 		if ( ! FCR_Settings::is_enabled() ) {
-			return rest_ensure_response( $response );
+			return $this->respond( $response );
 		}
 
 		$page_id = (int) $request->get_param( 'page_id' );
 		if ( ! FCR_Rules::find_by_source( $page_id ) ) {
-			return rest_ensure_response( $response );
+			return $this->respond( $response );
 		}
 
-		if ( ! FCR_Geolocation::simulated_country() && FCR_Settings::get( 'skip_bots', true ) && FCR_Plugin::is_bot() ) {
-			return rest_ensure_response( $response );
+		// Same audience rules as server mode (admins, bots), evaluated per visitor.
+		if ( FCR_Frontend::is_excluded_visitor() ) {
+			return $this->respond( $response );
 		}
 
-		$country            = FCR_Geolocation::resolve_country();
+		$country              = FCR_Geolocation::resolve_country();
 		$response['redirect'] = FCR_Redirect_Engine::resolve( $page_id, $country );
 
-		$rest = rest_ensure_response( $response );
+		return $this->respond( $response );
+	}
+
+	/**
+	 * Build a non-cacheable REST response, so no CDN or proxy stores a per-visitor answer.
+	 *
+	 * @param array $data Response body.
+	 * @return WP_REST_Response
+	 */
+	private function respond( array $data ) {
+		$rest = rest_ensure_response( $data );
+
+		foreach ( wp_get_nocache_headers() as $name => $value ) {
+			if ( false !== $value && '' !== $value ) {
+				$rest->header( $name, $value );
+			}
+		}
 		$rest->header( 'Cache-Control', 'no-store, max-age=0' );
+
 		return $rest;
 	}
 }

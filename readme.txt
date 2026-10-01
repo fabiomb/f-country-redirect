@@ -4,7 +4,7 @@ Tags: geolocation, redirect, country, mmdb, ipinfo
 Requires at least: 5.6
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -43,7 +43,8 @@ Si. Tanto ipinfo.io (API) como las bases locales MMDB (ipinfo y MaxMind GeoLite2
 
 == Changelog ==
 
-= 1.1.1 =
-* Corregido: la prevencion de loops compara contra la URL canonica de la pagina origen (host, ruta y query string), no solo la ruta de la URL actual.
+= 1.1.2 =
+* Corregido: en modo cliente el script se encola en todas las paginas origen aunque un bot o un administrador genere la cache; las exclusiones se aplican en el endpoint REST.
+* Corregido: todas las respuestas del endpoint REST se envian como no cacheables.
 
 Historial completo en CHANGELOG.md.

@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.1.1
+- **Versión:** 1.1.2
 - **Licencia:** MIT
 
 ---
@@ -93,7 +93,7 @@ Para probar reglas sin depender de tu IP real:
    - `https://midominio.com/landing/?fcr_country=AR`
 3. El plugin actúa como si el visitante viniera de ese país: **ignora la IP** y también las exclusiones de admin/bots, así ves la redirección real.
 
-Funciona en ambos modos de caché: en modo Cliente, el parámetro se reenvía automáticamente al endpoint REST.
+Funciona en ambos modos de caché: en modo Cliente, el script lee el parámetro de la URL del navegador y lo reenvía automáticamente al endpoint REST (no queda guardado en el HTML cacheado).
 
 > **Importante:** desactivá el Modo de prueba en producción. Mientras esté activo, cualquiera que conozca el parámetro puede forzar el país simulado.
 
@@ -102,7 +102,8 @@ Funciona en ambos modos de caché: en modo Cliente, el parámetro se reenvía au
 Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP puede quedar "congelada" en el HTML cacheado. Para evitarlo:
 
 1. En **Ajustes → Modo de caché**, elegí **Cliente (JavaScript + REST)**.
-2. El script se encola solo en las páginas que son origen de una regla y consulta el endpoint REST, que no se cachea.
+2. El script se encola en **todas** las páginas que son origen de una regla, sin importar quién genere la caché (visitante, bot o administrador), y consulta el endpoint REST, que no se cachea.
+3. Las exclusiones de bots y administradores se aplican **en el endpoint REST**, por visitante. Los administradores se detectan por la cookie de sesión de WordPress aunque la llamada no lleve nonce.
 
 ## 5. Fuentes de datos
 

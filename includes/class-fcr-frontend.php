@@ -23,11 +23,13 @@ class FCR_Frontend {
 	}
 
 	/**
-	 * Whether the current request is eligible for redirection.
+	 * Whether the current request context allows redirection (plugin on, front-end page view).
+	 *
+	 * Does not depend on who the visitor is, so it is safe to use for cacheable HTML.
 	 *
 	 * @return bool
 	 */
-	private function is_eligible() {
+	private function is_request_eligible() {
 		if ( ! FCR_Settings::is_enabled() ) {
 			return false;
 		}
@@ -37,19 +39,45 @@ class FCR_Frontend {
 		if ( ( defined( 'REST_REQUEST' ) && REST_REQUEST ) || is_feed() || is_robots() || is_trackback() ) {
 			return false;
 		}
+		return true;
+	}
 
+	/**
+	 * Whether the current visitor must be left alone (administrators, bots).
+	 *
+	 * Shared by the server redirect and the REST endpoint so both apply the same rules.
+	 *
+	 * @return bool
+	 */
+	public static function is_excluded_visitor() {
 		// While simulating, bypass the audience guards so the tester sees the redirect.
 		if ( FCR_Geolocation::simulated_country() ) {
-			return true;
+			return false;
 		}
 
-		if ( FCR_Settings::get( 'skip_logged_in', true ) && current_user_can( 'manage_options' ) ) {
-			return false;
+		if ( FCR_Settings::get( 'skip_logged_in', true ) && self::visitor_is_admin() ) {
+			return true;
 		}
 		if ( FCR_Settings::get( 'skip_bots', true ) && FCR_Plugin::is_bot() ) {
-			return false;
+			return true;
 		}
-		return true;
+		return false;
+	}
+
+	/**
+	 * Whether the visitor is an administrator.
+	 *
+	 * REST requests without a nonce run as user 0, so fall back to the logged_in cookie.
+	 *
+	 * @return bool
+	 */
+	private static function visitor_is_admin() {
+		if ( is_user_logged_in() ) {
+			return current_user_can( 'manage_options' );
+		}
+
+		$user_id = wp_validate_auth_cookie( '', 'logged_in' );
+		return $user_id && user_can( $user_id, 'manage_options' );
 	}
 
 	/**
@@ -61,7 +89,7 @@ class FCR_Frontend {
 		if ( 'server' !== FCR_Settings::get( 'cache_mode', 'server' ) ) {
 			return;
 		}
-		if ( ! $this->is_eligible() ) {
+		if ( ! $this->is_request_eligible() || self::is_excluded_visitor() ) {
 			return;
 		}
 
@@ -84,13 +112,16 @@ class FCR_Frontend {
 	/**
 	 * Enqueue the client-side resolver when in client cache mode.
 	 *
+	 * The HTML may be stored by a page cache, so the script is printed on every
+	 * source page regardless of the visitor; audience checks run in the REST endpoint.
+	 *
 	 * @return void
 	 */
 	public function maybe_enqueue_client() {
 		if ( 'client' !== FCR_Settings::get( 'cache_mode', 'server' ) ) {
 			return;
 		}
-		if ( ! $this->is_eligible() ) {
+		if ( ! $this->is_request_eligible() ) {
 			return;
 		}
 
@@ -111,9 +142,8 @@ class FCR_Frontend {
 			'f-country-redirect',
 			'FCountryRedirect',
 			array(
-				'endpoint'    => esc_url_raw( rest_url( 'f-country-redirect/v1/resolve' ) ),
-				'pageId'      => $page_id,
-				'testCountry' => (string) FCR_Geolocation::simulated_country(),
+				'endpoint' => esc_url_raw( rest_url( 'f-country-redirect/v1/resolve' ) ),
+				'pageId'   => $page_id,
 			)
 		);
 	}
