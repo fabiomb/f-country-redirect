@@ -1,6 +1,6 @@
 # F Country Redirect
 
-![Versión](https://img.shields.io/badge/versión-1.14.0-blue)
+![Versión](https://img.shields.io/badge/versión-1.15.0-blue)
 ![WordPress](https://img.shields.io/badge/WordPress-5.6%2B-21759b)
 ![PHP](https://img.shields.io/badge/PHP-7.4%2B-777bb4)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-green)
@@ -19,6 +19,7 @@ Está pensado para sitios con secciones que tienen versiones levemente distintas
 - Los destinos pueden ser **páginas del sitio** (solo publicadas) o **URLs externas** (otro dominio por país, por ejemplo).
 - Además de códigos ISO (`AR, UY, MX`), los grupos aceptan **regiones**: `@EU`, `@SA`, `@NA`, `@AF`, `@AS`, `@OC`, `@AN`, `@EU27` (Unión Europea) y `@LATAM`.
 - Si el destino es la misma página origen, el visitante se queda en ella. Sirve para excluir países.
+- **Bloqueo de mercado** (opcional, por regla): las páginas destino de la regla solo se muestran a los países de su grupo. Si alguien abre directamente la página de otro mercado (un enlace compartido, un buscador), se lo redirige a la que le corresponde o a la página origen.
 - Validación al guardar: códigos ISO inválidos (con sugerencias como `UK` → `GB`), grupos incompletos, reglas duplicadas y **ciclos de redirección** entre reglas.
 
 **Fuentes de geolocalización**
@@ -93,16 +94,17 @@ Resultado:
 - Uno de México va a *Precios Norteamérica*: `MX` está en ese grupo y además un país explícito siempre gana sobre una región.
 - El resto se queda en la versión por defecto.
 - Si no se puede detectar el país, también se queda en la versión por defecto.
+- Con **bloqueo de mercado**, un visitante de Estados Unidos que abre directamente *Precios Rioplatense* va a *Precios Norteamérica*, y uno de Japón vuelve a *Precios*.
 
 ### Modo Servidor o Cliente
 
 | | Servidor | Cliente |
 | --- | --- | --- |
 | Cómo redirige | PHP, antes de enviar la página | JS inline en el `<head>` consulta el endpoint REST |
-| Caché de página | Hay que excluir las páginas origen o variar la caché por país | Compatible: el HTML cacheado es igual para todos |
+| Caché de página | Hay que excluir las páginas origen (y las bloqueadas) o variar la caché por país | Compatible: el HTML cacheado es igual para todos |
 | Se puede evitar | No | Desactivando JavaScript |
 
-> Si ningún visitante debe poder ver el contenido de otro mercado, usá el modo **Servidor**.
+> Si ningún visitante debe poder ver el contenido de otro mercado, activá el **bloqueo de mercado** en la regla y usá el modo **Servidor**. Sin el bloqueo solo se redirige desde la página origen; en modo Cliente el bloqueo se puede evitar desactivando JavaScript.
 
 ### Contenido por país
 

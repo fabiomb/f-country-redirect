@@ -172,6 +172,44 @@ class FCR_Diagnostics {
 	}
 
 	/**
+	 * Market lock (#26): what happens on each locked destination page for a country.
+	 *
+	 * @param string|null $country Country code or null (no country detected).
+	 * @return array[] Rows { page, page_label, rules: string[] names, action, url, rule }.
+	 */
+	public static function locks_for_country( $country ) {
+		$pages = array(); // Page id => locking rule names (effective rules only, list order).
+		$seen  = array();
+		foreach ( FCR_Rules::all() as $rule ) {
+			$key = FCR_Rules::source_key( $rule );
+			if ( empty( $rule['enabled'] ) || isset( $seen[ $key ] ) ) {
+				continue;
+			}
+			$seen[ $key ] = true;
+			if ( ! FCR_Rules::has_market_lock( $rule ) ) {
+				continue;
+			}
+			foreach ( FCR_Rules::internal_destinations( $rule ) as $page ) {
+				$pages[ $page ][] = '' !== trim( (string) ( isset( $rule['name'] ) ? $rule['name'] : '' ) ) ? $rule['name'] : FCR_Admin::page_label( (int) $rule['source_id'] );
+			}
+		}
+
+		$rows = array();
+		foreach ( $pages as $page => $names ) {
+			$lock   = FCR_Redirect_Engine::explain_lock( $page, $country );
+			$rows[] = array(
+				'page'       => $page,
+				'page_label' => FCR_Admin::page_label( $page ),
+				'rules'      => $names,
+				'action'     => $lock['action'],
+				'url'        => $lock['url'],
+				'rule'       => $lock['rule'],
+			);
+		}
+		return $rows;
+	}
+
+	/**
 	 * Health summary: label => array( text, level ) with level ok | warning | error.
 	 *
 	 * @return array[]

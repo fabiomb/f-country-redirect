@@ -50,7 +50,8 @@ class FCR_Rest {
 	}
 
 	/**
-	 * Resolve the redirect target for a page id using the visitor IP.
+	 * Resolve the redirect target for a page id using the visitor IP: the page's own rule
+	 * first, then the market lock (#26) when the page is a locked destination.
 	 *
 	 * @param WP_REST_Request $request REST request.
 	 * @return WP_REST_Response
@@ -65,7 +66,9 @@ class FCR_Rest {
 		$page_id = (int) $request->get_param( 'page_id' );
 		$raw     = (string) $request->get_param( 'path' );
 		$path    = '' !== $raw ? FCR_Rules::relative_path( $raw ) : null;
-		if ( ! FCR_Rules::find_for_request( $page_id, $path ) ) {
+		$match   = FCR_Rules::find_for_request( $page_id, $path );
+		$locked  = (bool) FCR_Rules::locking_rules( $page_id ); // Market lock (#26).
+		if ( ! $match && ! $locked ) {
 			return $this->respond( $response );
 		}
 
@@ -75,10 +78,17 @@ class FCR_Rest {
 		}
 
 		$country  = FCR_Geolocation::resolve_country();
-		$redirect = FCR_Redirect_Engine::resolve_request( $page_id, $path, $country );
+		$redirect = $match ? FCR_Redirect_Engine::resolve_request( $page_id, $path, $country ) : null;
 		if ( $redirect ) {
 			$response['redirect'] = $redirect['url'];
 			FCR_Stats::record( $redirect['rule']['id'], $country );
+		} elseif ( $locked ) {
+			// The page's own rule did not redirect: apply the lock, like server mode.
+			$lock = FCR_Redirect_Engine::explain_lock( $page_id, $country );
+			if ( 'redirect' === $lock['action'] ) {
+				$response['redirect'] = $lock['url'];
+				FCR_Stats::record( $lock['rule']['id'], $country );
+			}
 		}
 
 		return $this->respond( $response );

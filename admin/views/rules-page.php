@@ -20,6 +20,8 @@ $fcr_blank = array(
 	'source_path'         => '',
 	'default_destination' => '',
 	'countries'           => array(),
+	'market_lock'         => false,
+	'lock_unknown'        => 'source',
 );
 if ( ! $fcr_editing ) {
 	$fcr_editing = $fcr_blank;
@@ -230,6 +232,25 @@ endif;
 					</details>
 				</td>
 			</tr>
+			<tr class="fcr-lock-row"<?php echo $fcr_by_path ? ' hidden' : ''; ?>>
+				<th scope="row"><?php esc_html_e( 'Bloqueo de mercado', 'f-country-redirect' ); ?></th>
+				<td class="fcr-lock">
+					<?php $fcr_lock_off = $fcr_by_path ? ' disabled' : ''; // Path rules do not support it (no source page). ?>
+					<label><input type="checkbox" name="market_lock" value="1" <?php checked( ! empty( $fcr_editing['market_lock'] ) ); ?><?php echo $fcr_lock_off; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Literal attribute. ?> /> <?php esc_html_e( 'Bloqueo de mercado: las páginas destino de esta regla solo se muestran a los países de su grupo', 'f-country-redirect' ); ?></label>
+					<p>
+						<label for="fcr_lock_unknown"><?php esc_html_e( 'País no detectado:', 'f-country-redirect' ); ?></label>
+						<select id="fcr_lock_unknown" name="lock_unknown"<?php echo $fcr_lock_off; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Literal attribute. ?>>
+							<option value="source" <?php selected( 'allow' !== FCR_Rules::lock_unknown( $fcr_editing ) ); ?>><?php esc_html_e( 'enviar a la página origen (recomendado)', 'f-country-redirect' ); ?></option>
+							<option value="allow" <?php selected( 'allow' === FCR_Rules::lock_unknown( $fcr_editing ) ); ?>><?php esc_html_e( 'permitir', 'f-country-redirect' ); ?></option>
+						</select>
+					</p>
+					<p class="description"><?php esc_html_e( 'Sin bloqueo, solo se redirige desde la página origen: alguien que abre directamente una página destino (un enlace compartido, un buscador, el historial) la ve aunque sea de otro mercado. Con el bloqueo, cada página destino del sitio de esta regla se muestra solo a los visitantes que la regla manda ahí; a los demás se los redirige a donde los mandaría la página origen.', 'f-country-redirect' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Ejemplo: origen Precios con AR → Precios Argentina y US → Precios USA (el resto se queda en Precios). Un visitante de Estados Unidos que abre Precios Argentina va a Precios USA; uno de Francia vuelve a Precios; uno de Argentina la ve normalmente. Las URLs externas no se bloquean y las exclusiones (bots, usuarios que pueden editar la página, vistas previas) se aplican igual que en la página origen. No disponible para reglas por ruta.', 'f-country-redirect' ); ?></p>
+					<?php if ( 'client' === FCR_Settings::get( 'cache_mode', 'server' ) ) : ?>
+						<p class="description fcr-lock-client"><strong><?php esc_html_e( 'Modo Cliente:', 'f-country-redirect' ); ?></strong> <?php esc_html_e( 'el bloqueo se puede evitar desactivando JavaScript. Si ningún visitante debe poder ver el contenido de otro mercado, usá el modo Servidor (y excluí las páginas bloqueadas de la caché de página).', 'f-country-redirect' ); ?></p>
+					<?php endif; ?>
+				</td>
+			</tr>
 		</table>
 
 		<?php submit_button( $fcr_editing['id'] ? __( 'Actualizar regla', 'f-country-redirect' ) : __( 'Crear regla', 'f-country-redirect' ) ); ?>
@@ -277,7 +298,12 @@ endif;
 							echo esc_html( sprintf( _n( '%d grupo', '%d grupos', $count, 'f-country-redirect' ), $count ) );
 							?>
 						</td>
-						<td><?php echo ! empty( $rule['enabled'] ) ? '<span class="fcr-badge fcr-on">' . esc_html__( 'Activa', 'f-country-redirect' ) . '</span>' : '<span class="fcr-badge fcr-off">' . esc_html__( 'Inactiva', 'f-country-redirect' ) . '</span>'; ?></td>
+						<td>
+							<?php echo ! empty( $rule['enabled'] ) ? '<span class="fcr-badge fcr-on">' . esc_html__( 'Activa', 'f-country-redirect' ) . '</span>' : '<span class="fcr-badge fcr-off">' . esc_html__( 'Inactiva', 'f-country-redirect' ) . '</span>'; ?>
+							<?php if ( FCR_Rules::has_market_lock( $rule ) ) : ?>
+								<span class="fcr-badge fcr-lock-badge" title="<?php esc_attr_e( 'Las páginas destino de esta regla solo se muestran a los países de su grupo.', 'f-country-redirect' ); ?>"><span class="dashicons dashicons-lock" aria-hidden="true"></span> <?php esc_html_e( 'Bloqueo de mercado', 'f-country-redirect' ); ?></span>
+							<?php endif; ?>
+						</td>
 						<td>
 							<a class="button button-small" href="<?php echo esc_url( admin_url( 'admin.php?page=fcr-rules&edit=' . rawurlencode( $rule['id'] ) ) ); ?>"><?php esc_html_e( 'Editar', 'f-country-redirect' ); ?></a>
 							<form method="post" action="" style="display:inline" onsubmit="return confirm('<?php echo esc_js( __( '¿Eliminar esta regla?', 'f-country-redirect' ) ); ?>');">

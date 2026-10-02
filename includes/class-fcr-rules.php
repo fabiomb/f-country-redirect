@@ -24,6 +24,10 @@ defined( 'ABSPATH' ) || exit;
  *       array( 'codes' => array( 'US', 'CA' ), 'destination' => (string) page id or URL, 'hreflang' => (string) optional, e.g. es-AR ),
  *       (codes may also hold region tokens such as '@EU' or '@LATAM', see FCR_Countries)
  *   ),
+ *   'market_lock'         => (bool) optional (#26): the internal destination pages are only shown
+ *                            to the visitors the rule sends there (ID rules only),
+ *   'lock_unknown'        => (string) optional: 'source' (default) | 'allow', for visitors without a
+ *                            detected country on a locked page.
  * )
  */
 class FCR_Rules {
@@ -196,10 +200,95 @@ class FCR_Rules {
 		}
 
 		$errors = array_values( array_unique( $errors ) );
+		if ( $errors ) {
+			return array(
+				'errors'   => $errors,
+				'warnings' => array(),
+			);
+		}
+
+		$warnings = self::unpublished_warnings( $rule, $label );
+		if ( ! empty( $rule['market_lock'] ) && 'path' === self::source_type( $rule ) ) {
+			// Stripped on save (see normalize_lock()): a path has no canonical page to send visitors back to.
+			$warnings[] = __( 'El bloqueo de mercado no está disponible para reglas por ruta (no hay una página origen a la que enviar a los visitantes): se desactivó.', 'f-country-redirect' );
+		}
 		return array(
-			'errors'   => $errors,
-			'warnings' => $errors ? array() : array_merge( self::unpublished_warnings( $rule, $label ), self::warnings( $rule, $rules, $label ) ),
+			'errors'   => array(),
+			'warnings' => array_merge( $warnings, self::warnings( $rule, $rules, $label ) ),
 		);
+	}
+
+	/**
+	 * Whether a rule has the market lock on (#26). Only ID rules support it.
+	 *
+	 * @param array $rule Rule.
+	 * @return bool
+	 */
+	public static function has_market_lock( array $rule ) {
+		return ! empty( $rule['market_lock'] ) && 'id' === self::source_type( $rule ) && isset( $rule['source_id'] ) && (int) $rule['source_id'] > 0;
+	}
+
+	/**
+	 * What the market lock does with visitors without a detected country: 'source' (default:
+	 * treated like a country without a group of the rule) or 'allow' (they see the page).
+	 *
+	 * @param array $rule Rule.
+	 * @return string
+	 */
+	public static function lock_unknown( array $rule ) {
+		return ( isset( $rule['lock_unknown'] ) && 'allow' === $rule['lock_unknown'] ) ? 'allow' : 'source';
+	}
+
+	/**
+	 * Normalize the market lock keys of a rule before storing it: bool market_lock (always
+	 * off for path rules) and a valid lock_unknown.
+	 *
+	 * @param array $rule Rule.
+	 * @return array
+	 */
+	public static function normalize_lock( array $rule ) {
+		$rule['market_lock']  = ! empty( $rule['market_lock'] ) && 'id' === self::source_type( $rule );
+		$rule['lock_unknown'] = self::lock_unknown( $rule );
+		return $rule;
+	}
+
+	/**
+	 * Internal destination page ids of a rule (default and groups), without the source page
+	 * ("stay"), URLs and duplicates. Publication is not checked.
+	 *
+	 * @param array $rule Rule.
+	 * @return int[]
+	 */
+	public static function internal_destinations( array $rule ) {
+		$source = 'id' === self::source_type( $rule ) && isset( $rule['source_id'] ) ? (int) $rule['source_id'] : 0;
+		$dests  = array( isset( $rule['default_destination'] ) ? $rule['default_destination'] : '' );
+		foreach ( (array) ( isset( $rule['countries'] ) ? $rule['countries'] : array() ) as $group ) {
+			$dests[] = isset( $group['destination'] ) ? $group['destination'] : '';
+		}
+		$pages = array();
+		foreach ( $dests as $dest ) {
+			$dest = trim( (string) $dest );
+			if ( '' !== $dest && ctype_digit( $dest ) && (int) $dest > 0 && (int) $dest !== $source ) {
+				$pages[ (int) $dest ] = true;
+			}
+		}
+		return array_keys( $pages );
+	}
+
+	/**
+	 * Effective rules (first active of each ID source) with the market lock on that have a
+	 * page among their internal destinations, in list order.
+	 *
+	 * @param int $page_id Page id.
+	 * @return array[]
+	 */
+	public static function locking_rules( $page_id ) {
+		$page_id = (int) $page_id;
+		if ( $page_id <= 0 ) {
+			return array();
+		}
+		$index = self::index();
+		return isset( $index['locks'][ $page_id ] ) ? $index['locks'][ $page_id ] : array();
 	}
 
 	/**
@@ -247,7 +336,7 @@ class FCR_Rules {
 	}
 
 	/**
-	 * Non-blocking issues: shadowed source pages and redirect cycles between rules.
+	 * Non-blocking issues: shadowed source pages, market lock (#26) and redirect cycles between rules.
 	 *
 	 * @param array    $rule  Submitted (valid) rule.
 	 * @param array    $rules Stored rules.
@@ -298,7 +387,7 @@ class FCR_Rules {
 				if ( $index === $rule_index ) {
 					$position = count( $others );
 				} else {
-					$others[] = '' !== trim( (string) ( isset( $item['name'] ) ? $item['name'] : '' ) ) ? $item['name'] : sprintf( '#%s', isset( $item['id'] ) ? $item['id'] : '' );
+					$others[] = self::rule_name( $item );
 				}
 			}
 		}
@@ -315,7 +404,206 @@ class FCR_Rules {
 			}
 		}
 
-		return $source > 0 ? array_merge( $warnings, self::cycle_warnings( $source, $effective, $label ) ) : $warnings;
+		if ( $source <= 0 ) {
+			return $warnings;
+		}
+		return array_merge(
+			$warnings,
+			self::lock_warnings( $rule, $effective, $label ),
+			self::cycle_warnings( $source, $effective, $label ),
+			self::lock_cycle_warnings( $rule, $effective, $label )
+		);
+	}
+
+	/**
+	 * Name of a rule for messages: its name, or "#<id>".
+	 *
+	 * @param array $rule Rule.
+	 * @return string
+	 */
+	private static function rule_name( array $rule ) {
+		return '' !== trim( (string) ( isset( $rule['name'] ) ? $rule['name'] : '' ) ) ? (string) $rule['name'] : sprintf( '#%s', isset( $rule['id'] ) ? $rule['id'] : '' );
+	}
+
+	/**
+	 * Market lock (#26) of an effective rule: without internal destinations it does nothing,
+	 * and destinations shared with another locked rule follow the "any rule allows" logic.
+	 *
+	 * @param array    $rule      Submitted (effective) rule.
+	 * @param array    $effective Effective rule per source page id.
+	 * @param callable $label     Page label callback.
+	 * @return string[]
+	 */
+	private static function lock_warnings( array $rule, array $effective, $label ) {
+		if ( ! self::has_market_lock( $rule ) ) {
+			return array();
+		}
+		$pages = self::internal_destinations( $rule );
+		if ( ! $pages ) {
+			return array( __( 'El bloqueo de mercado no tiene efecto: la regla no tiene páginas destino del sitio (solo URLs externas o permanecer en la página origen).', 'f-country-redirect' ) );
+		}
+
+		$warnings = array();
+		foreach ( $effective as $other_source => $other ) {
+			if ( (int) $other_source === (int) $rule['source_id'] || ! self::has_market_lock( $other ) ) {
+				continue;
+			}
+			$shared = array_values( array_intersect( $pages, self::internal_destinations( $other ) ) );
+			if ( $shared ) {
+				/* translators: 1: other rule name, 2: shared pages. */
+				$warnings[] = sprintf( __( 'La regla con bloqueo de mercado «%1$s» también tiene como destino %2$s: un visitante puede ver esas páginas si alguna de las dos reglas lo envía ahí; si no, decide la primera regla de la lista.', 'f-country-redirect' ), self::rule_name( $other ), implode( ', ', array_map( $label, $shared ) ) );
+			}
+		}
+		return $warnings;
+	}
+
+	/**
+	 * Countries worth checking for cycles: '*' (any country without a specific group) plus
+	 * every explicit country of the effective rules, with regions expanded.
+	 *
+	 * @param array $effective Effective rule per source page id.
+	 * @return array Country code => true.
+	 */
+	private static function cycle_countries( array $effective ) {
+		$countries = array( '*' => true );
+		foreach ( $effective as $item ) {
+			foreach ( (array) ( isset( $item['countries'] ) ? $item['countries'] : array() ) as $group ) {
+				foreach ( (array) ( isset( $group['codes'] ) ? $group['codes'] : array() ) as $code ) {
+					// Regions are expanded so cycles are checked for each of their countries.
+					$list = FCR_Countries::is_region_token( $code ) ? FCR_Countries::region_codes( $code ) : array( $code );
+					foreach ( $list as $country ) {
+						$countries[ strtoupper( (string) $country ) ] = true;
+					}
+				}
+			}
+		}
+		return $countries;
+	}
+
+	/**
+	 * Redirect cycles that involve a market lock hop (#26), starting at the rule's source and
+	 * internal destinations, per visitor country (also without a detected country). Each
+	 * page does what it does at runtime: its own rule first, then the lock. The runtime
+	 * never follows such a cycle (see FCR_Redirect_Engine::explain_lock()).
+	 *
+	 * @param array    $rule      Submitted (effective) rule.
+	 * @param array    $effective Effective rule per source page id.
+	 * @param callable $label     Page label callback.
+	 * @return string[]
+	 */
+	private static function lock_cycle_warnings( array $rule, array $effective, $label ) {
+		$locks = array(); // Page id => locking rules, in list order.
+		foreach ( $effective as $item ) {
+			if ( self::has_market_lock( $item ) ) {
+				foreach ( self::internal_destinations( $item ) as $page ) {
+					$locks[ $page ][] = $item;
+				}
+			}
+		}
+		if ( ! $locks ) {
+			return array();
+		}
+
+		$starts    = array_merge( array( (int) $rule['source_id'] ), self::internal_destinations( $rule ) );
+		$countries = array_merge( array_keys( self::cycle_countries( $effective ) ), array( '' ) ); // '' = no country detected.
+		$cycles    = array(); // Path label => countries.
+		foreach ( $countries as $country ) {
+			$country = (string) $country;
+			foreach ( $starts as $start ) {
+				$path      = array( $start );
+				$lock_hops = array(); // Indexes in $path reached through a lock.
+				$page      = $start;
+				for ( $hop = 0; $hop < 50; $hop++ ) {
+					$next    = 0;
+					$by_lock = false;
+					if ( isset( $effective[ $page ] ) ) {
+						$next = self::static_step( $effective[ $page ], $country );
+						if ( $next < 0 ) {
+							break; // External URL.
+						}
+					}
+					if ( 0 === $next && isset( $locks[ $page ] ) ) {
+						$target = null;
+						foreach ( $locks[ $page ] as $locker ) {
+							$step = ( '' === $country && 'allow' === self::lock_unknown( $locker ) ) ? $page : self::static_step( $locker, $country );
+							if ( $step === $page ) {
+								$target = 0; // Allowed by this rule.
+								break;
+							}
+							if ( null === $target ) {
+								$target = 0 === $step ? (int) $locker['source_id'] : $step;
+							}
+						}
+						if ( ! $target || $target < 0 ) {
+							break; // Allowed, or sent to an external URL.
+						}
+						$next    = $target;
+						$by_lock = true;
+					}
+					if ( $next <= 0 || $next === $page ) {
+						break;
+					}
+					$seen = array_search( $next, $path, true );
+					if ( false !== $seen ) {
+						$in_cycle = $by_lock;
+						foreach ( $lock_hops as $index ) {
+							$in_cycle = $in_cycle || $index > $seen;
+						}
+						if ( $in_cycle ) { // Cycles without a lock hop are reported by cycle_warnings().
+							// Same cycle from any of its pages: start at the lowest id (A → B → A once).
+							$cycle   = array_slice( $path, $seen );
+							$min     = array_search( min( $cycle ), $cycle, true );
+							$cycle   = array_merge( array_slice( $cycle, $min ), array_slice( $cycle, 0, $min ) );
+							$cycle[] = $cycle[0];
+							$key     = implode( ' → ', array_map( $label, $cycle ) );
+							$cycles[ $key ][ $country ] = true;
+						}
+						break;
+					}
+					if ( $by_lock ) {
+						$lock_hops[] = count( $path );
+					}
+					$path[] = $next;
+					$page   = $next;
+				}
+			}
+		}
+
+		$warnings = array();
+		foreach ( $cycles as $path_label => $codes ) {
+			$named = array();
+			foreach ( array_keys( $codes ) as $code ) {
+				$code    = (string) $code;
+				$named[] = '*' === $code ? __( 'el resto de los países', 'f-country-redirect' ) : ( '' === $code ? __( 'visitantes sin país detectado', 'f-country-redirect' ) : $code );
+			}
+			/* translators: 1: countries, 2: chain of pages. */
+			$warnings[] = sprintf( __( 'Posible ciclo por el bloqueo de mercado para %1$s: %2$s. El plugin no sigue el ciclo (esos visitantes se quedan en la página), pero revisá las reglas.', 'f-country-redirect' ), implode( ', ', $named ), $path_label );
+		}
+		return $warnings;
+	}
+
+	/**
+	 * Where a rule sends a country, for static checks: internal page id, 0 for no destination
+	 * or "stay", -1 for a URL.
+	 *
+	 * @param array  $rule    ID rule.
+	 * @param string $country ISO code, '*' (no specific group) or '' (no country: default).
+	 * @return int
+	 */
+	private static function static_step( array $rule, $country ) {
+		$dest  = isset( $rule['default_destination'] ) ? (string) $rule['default_destination'] : '';
+		$group = ( '' !== $country && '*' !== $country ) ? self::match_group( $rule, $country ) : null;
+		if ( null !== $group ) {
+			$dest = isset( $group['destination'] ) ? (string) $group['destination'] : '';
+		}
+		$dest = trim( $dest );
+		if ( '' === $dest ) {
+			return 0;
+		}
+		if ( ! ctype_digit( $dest ) ) {
+			return -1;
+		}
+		return (int) $dest === (int) ( isset( $rule['source_id'] ) ? $rule['source_id'] : 0 ) ? 0 : (int) $dest;
 	}
 
 	/**
@@ -330,18 +618,7 @@ class FCR_Rules {
 	 * @return string[]
 	 */
 	private static function cycle_warnings( $source, array $effective, $label ) {
-		$countries = array( '*' => true ); // '*' = any country without a specific group.
-		foreach ( $effective as $item ) {
-			foreach ( (array) ( isset( $item['countries'] ) ? $item['countries'] : array() ) as $group ) {
-				foreach ( (array) ( isset( $group['codes'] ) ? $group['codes'] : array() ) as $code ) {
-					// Regions are expanded so cycles are checked for each of their countries.
-					$list = FCR_Countries::is_region_token( $code ) ? FCR_Countries::region_codes( $code ) : array( $code );
-					foreach ( $list as $country ) {
-						$countries[ strtoupper( (string) $country ) ] = true;
-					}
-				}
-			}
-		}
+		$countries = self::cycle_countries( $effective ); // '*' = any country without a specific group.
 
 		$cycles = array(); // Path label => country codes.
 		foreach ( array_keys( $countries ) as $country ) {
@@ -491,7 +768,8 @@ class FCR_Rules {
 	/**
 	 * Lookup index of the enabled rules, rebuilt only when the rules change (per request).
 	 *
-	 * @return array { ids: int => rule, exact: path => rule, prefix: list, regex: list }
+	 * @return array { ids: int => rule, exact: path => rule, prefix: list, regex: list,
+	 *                 locks: int page id => rules with the market lock on that page (list order) }
 	 */
 	private static function index() {
 		static $cache = array(
@@ -509,6 +787,7 @@ class FCR_Rules {
 			'exact'  => array(),
 			'prefix' => array(),
 			'regex'  => array(),
+			'locks'  => array(),
 		);
 		$seen  = array();
 		foreach ( $rules as $position => $rule ) {
@@ -523,6 +802,11 @@ class FCR_Rules {
 			if ( 'path' !== self::source_type( $rule ) ) {
 				if ( (int) $rule['source_id'] > 0 ) {
 					$index['ids'][ (int) $rule['source_id'] ] = $rule;
+				}
+				if ( self::has_market_lock( $rule ) ) {
+					foreach ( self::internal_destinations( $rule ) as $page ) {
+						$index['locks'][ $page ][] = $rule;
+					}
 				}
 				continue;
 			}

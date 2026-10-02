@@ -34,6 +34,7 @@ class FCR_Transfer {
 	public static function export( $with_settings = false ) {
 		$rules = array();
 		foreach ( FCR_Rules::all() as $rule ) {
+			$rule = FCR_Rules::normalize_lock( $rule ); // market_lock / lock_unknown always present (#26).
 			if ( 'id' === FCR_Rules::source_type( $rule ) && ! empty( $rule['source_id'] ) ) {
 				$rule['source_ref'] = self::ref( (int) $rule['source_id'] );
 			}
@@ -205,6 +206,7 @@ class FCR_Transfer {
 					$report['messages'][] = sprintf( __( 'Regla «%1$s»: %2$s', 'f-country-redirect' ), $label, $warning );
 				}
 			}
+			$rule               = FCR_Rules::normalize_lock( $rule );
 			$ids[ $rule['id'] ] = true;
 			$result[]           = $rule;
 			++$report['imported'];
@@ -258,6 +260,9 @@ class FCR_Transfer {
 			'source_path'         => 'path' === $type && isset( $raw['source_path'] ) ? trim( preg_replace( '/[\x00-\x1F\x7F]/', '', wp_strip_all_tags( (string) $raw['source_path'] ) ) ) : '',
 			'default_destination' => $map( isset( $raw['default_destination'] ) ? $raw['default_destination'] : '', isset( $raw['default_destination_ref'] ) ? $raw['default_destination_ref'] : null ),
 			'countries'           => array(),
+			// Market lock (#26): absent in older exports (off). Path rules lose it after validation.
+			'market_lock'         => isset( $raw['market_lock'] ) && ! is_array( $raw['market_lock'] ) && filter_var( $raw['market_lock'], FILTER_VALIDATE_BOOLEAN ),
+			'lock_unknown'        => isset( $raw['lock_unknown'] ) && 'allow' === $raw['lock_unknown'] ? 'allow' : 'source',
 		);
 		if ( 'id' === $type ) {
 			$rule['source_id'] = (int) $map( isset( $raw['source_id'] ) ? $raw['source_id'] : '', isset( $raw['source_ref'] ) ? $raw['source_ref'] : null );

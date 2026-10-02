@@ -114,7 +114,7 @@ class FCR_CLI {
 			'fcr resolve',
 			array( __CLASS__, 'resolve' ),
 			array(
-				'shortdesc' => 'Muestra qué haría la regla de un contenido para un país.',
+				'shortdesc' => 'Muestra qué haría la regla de un contenido para un país (y el bloqueo de mercado si es una página destino bloqueada).',
 				'synopsis'  => array(
 					array(
 						'type' => 'positional',
@@ -150,9 +150,10 @@ class FCR_CLI {
 				'source'  => FCR_Rules::source_label( $rule, array( 'FCR_Transfer', 'page_label' ) ),
 				'default' => isset( $rule['default_destination'] ) ? (string) $rule['default_destination'] : '',
 				'groups'  => implode( '; ', $groups ),
+				'lock'    => FCR_Rules::has_market_lock( $rule ) ? 'yes (' . FCR_Rules::lock_unknown( $rule ) . ')' : 'no',
 			);
 		}
-		\WP_CLI\Utils\format_items( isset( $assoc_args['format'] ) ? $assoc_args['format'] : 'table', $items, array( 'id', 'name', 'enabled', 'source', 'default', 'groups' ) );
+		\WP_CLI\Utils\format_items( isset( $assoc_args['format'] ) ? $assoc_args['format'] : 'table', $items, array( 'id', 'name', 'enabled', 'source', 'default', 'groups', 'lock' ) );
 	}
 
 	/**
@@ -304,11 +305,23 @@ class FCR_CLI {
 		if ( ! FCR_Countries::is_valid( $country ) ) {
 			WP_CLI::error( 'Código de país inválido: ' . $country );
 		}
-		$rule = FCR_Rules::find_by_source( $page_id );
-		if ( ! $rule ) {
-			WP_CLI::error( sprintf( 'No hay una regla activa para el contenido #%d.', $page_id ) );
+		$rule   = FCR_Rules::find_by_source( $page_id );
+		$locked = (bool) FCR_Rules::locking_rules( $page_id );
+		if ( ! $rule && ! $locked ) {
+			WP_CLI::error( sprintf( 'No hay una regla activa ni un bloqueo de mercado para el contenido #%d.', $page_id ) );
 		}
-		$outcome = FCR_Redirect_Engine::explain( $rule, $country );
-		WP_CLI::line( sprintf( '%s / %s => %s%s', FCR_Transfer::page_label( $page_id ), $country, $outcome['action'], $outcome['url'] ? ' ' . $outcome['url'] : '' ) );
+		if ( $rule ) {
+			$outcome = FCR_Redirect_Engine::explain( $rule, $country );
+			WP_CLI::line( sprintf( '%s / %s => %s%s', FCR_Transfer::page_label( $page_id ), $country, $outcome['action'], $outcome['url'] ? ' ' . $outcome['url'] : '' ) );
+			if ( 'redirect' === $outcome['action'] ) {
+				return; // The page's own rule runs first: the market lock does not apply.
+			}
+		}
+		if ( $locked ) {
+			// Market lock (#26): allow | redirect <url> | unavailable | loop.
+			$lock = FCR_Redirect_Engine::explain_lock( $page_id, $country );
+			$name = '' !== trim( (string) $lock['rule']['name'] ) ? $lock['rule']['name'] : '#' . $lock['rule']['id'];
+			WP_CLI::line( sprintf( '%s / %s => lock %s%s (regla «%s»)', FCR_Transfer::page_label( $page_id ), $country, $lock['action'], $lock['url'] ? ' ' . $lock['url'] : '', $name ) );
+		}
 	}
 }
