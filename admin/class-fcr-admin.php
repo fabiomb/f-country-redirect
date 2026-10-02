@@ -300,9 +300,13 @@ class FCR_Admin {
 				isset( $_POST['default_page'] ) ? $_POST['default_page'] : 0
 			),
 			'countries'           => $countries,
+			// Market lock (#26). Path rules cannot use it: validate() warns and normalize_lock() strips it.
+			'market_lock'         => ! empty( $_POST['market_lock'] ),
+			'lock_unknown'        => isset( $_POST['lock_unknown'] ) && 'allow' === $_POST['lock_unknown'] ? 'allow' : 'source',
 		);
 
 		$result = FCR_Rules::validate( $rule, FCR_Rules::all(), array( __CLASS__, 'page_label' ) );
+		$rule   = FCR_Rules::normalize_lock( $rule );
 		$user   = get_current_user_id();
 
 		if ( $result['errors'] ) {

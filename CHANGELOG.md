@@ -5,6 +5,23 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y este proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.15.0] - 2026-10-01
+
+### Agregado
+
+- **Bloqueo de mercado** por regla (`market_lock`, desactivado por defecto): cada página destino del sitio de una regla por ID con el bloqueo activo se muestra solo a los visitantes que la regla manda ahí. A los demás se los redirige a donde los mandaría la página origen: su destino para ese país (otra variante o una URL externa) o la propia página origen cuando corresponde “permanecer” o no hay destino. Antes, quien abría directamente una página destino (enlace compartido, buscador, historial) la veía aunque fuera de otro mercado ([#26](https://github.com/fabiomb/f-country-redirect/issues/26)).
+- Opción `lock_unknown` para visitantes sin país detectado: `source` (por defecto, se los trata como a un país sin grupo: vuelven a la página origen o van al destino por defecto) o `allow` (ven la página). Las reglas existentes, sin estas claves, funcionan igual que antes ([#26](https://github.com/fabiomb/f-country-redirect/issues/26)).
+- Una página bloqueada por varias reglas se muestra si **alguna** de ellas manda al visitante ahí; si no, decide la primera de la lista. Si la página es también origen de una regla, esa regla se aplica primero y el bloqueo solo si no redirige ([#26](https://github.com/fabiomb/f-country-redirect/issues/26)).
+- Modo Servidor (en `template_redirect`, con el código de redirección configurado, `X-Redirect-By`, encabezados no-cache y conservando los parámetros) y modo Cliente (el script inline se imprime también en las páginas bloqueadas y el endpoint `resolve` devuelve el destino del bloqueo para ese `page_id`, misma respuesta `{redirect}` sin caché). Mismas exclusiones que la redirección de origen (bots, usuarios que pueden editar la página bloqueada, vistas previas, filtro `fcr_skip_visitor` con el ID de la página bloqueada) y mismo modo de prueba; las redirecciones se cuentan en las estadísticas de la regla ([#26](https://github.com/fabiomb/f-country-redirect/issues/26)).
+- Pantalla Reglas: casilla “Bloqueo de mercado”, selector “País no detectado”, ayuda con un ejemplo, aviso en modo Cliente (se puede evitar desactivando JavaScript) e insignia en la lista. No disponible para reglas por ruta ([#26](https://github.com/fabiomb/f-country-redirect/issues/26)).
+- Validación: avisos cuando el bloqueo no tiene páginas destino del sitio, cuando una página destino también está bloqueada por otra regla y cuando el bloqueo puede formar un ciclo entre reglas (por país, también sin país detectado). En reglas por ruta el bloqueo se quita con un aviso ([#26](https://github.com/fabiomb/f-country-redirect/issues/26)).
+- Diagnóstico → “Probar una IP o un país”: para cada página bloqueada, si ese país puede verla o a dónde se lo redirige. `wp fcr resolve <page_id> <país>` informa el resultado del bloqueo (`lock allow` / `lock redirect <url>`) y `wp fcr rules list` agrega la columna `lock` ([#26](https://github.com/fabiomb/f-country-redirect/issues/26)).
+- Exportar / importar incluye `market_lock` y `lock_unknown` (saneados al importar; las exportaciones anteriores se importan sin bloqueo) ([#26](https://github.com/fabiomb/f-country-redirect/issues/26)).
+
+### Seguridad
+
+- Requisito estricto de mercados: con el bloqueo en modo Servidor, un visitante no puede ver las páginas de otro mercado abriéndolas directamente. Nunca se redirige a la misma página ni a páginas no publicadas, y una redirección del bloqueo que devolvería al visitante a la misma página (ciclo entre reglas) no se emite ([#26](https://github.com/fabiomb/f-country-redirect/issues/26)).
+
 ## [1.14.0] - 2026-10-01
 
 ### Agregado

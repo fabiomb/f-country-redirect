@@ -130,6 +130,18 @@
 	background: #a7aaad;
 }
 
+.fcr-badge.fcr-lock-badge {
+	background: #996800;
+	margin-left: 4px;
+}
+
+.fcr-badge.fcr-lock-badge .dashicons {
+	width: 14px;
+	height: 14px;
+	font-size: 14px;
+	vertical-align: -2px;
+}
+
 .fcr-progress {
 	max-width: 480px;
 	margin-top: 12px;

@@ -156,6 +156,39 @@ $fcr_actions = array(
 				</tbody>
 			</table>
 			<p class="description"><?php esc_html_e( 'Con el plugin desactivado, o para usuarios excluidos (editores, bots), no se redirige aunque la tabla lo indique.', 'f-country-redirect' ); ?></p>
+			<?php $fcr_locks = FCR_Diagnostics::locks_for_country( $fcr_test['country'] ); ?>
+			<?php if ( $fcr_locks ) : ?>
+				<h4><?php esc_html_e( 'Bloqueo de mercado: páginas destino', 'f-country-redirect' ); ?></h4>
+				<table class="widefat striped fcr-diag-locks">
+					<thead><tr>
+						<th><?php esc_html_e( 'Página bloqueada', 'f-country-redirect' ); ?></th>
+						<th><?php esc_html_e( 'Reglas', 'f-country-redirect' ); ?></th>
+						<th><?php esc_html_e( 'Si la abre directamente', 'f-country-redirect' ); ?></th>
+					</tr></thead>
+					<tbody>
+						<?php foreach ( $fcr_locks as $fcr_lock ) : ?>
+							<tr>
+								<td><?php echo esc_html( $fcr_lock['page_label'] ); ?></td>
+								<td><?php echo esc_html( implode( ', ', $fcr_lock['rules'] ) ); ?></td>
+								<td class="fcr-diag-result">
+									<?php
+									if ( 'redirect' === $fcr_lock['action'] ) {
+										echo esc_html__( 'Redirige', 'f-country-redirect' ) . ' → <a href="' . esc_url( $fcr_lock['url'] ) . '">' . esc_html( $fcr_lock['url'] ) . '</a>';
+									} elseif ( 'unavailable' === $fcr_lock['action'] ) {
+										esc_html_e( 'Puede ver la página: no hay a dónde redirigir (la página origen o el destino no están publicados).', 'f-country-redirect' );
+									} elseif ( 'loop' === $fcr_lock['action'] ) {
+										esc_html_e( 'Puede ver la página: redirigir formaría un ciclo entre reglas (revisá las reglas).', 'f-country-redirect' );
+									} else {
+										esc_html_e( 'Puede ver la página', 'f-country-redirect' );
+									}
+									?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<p class="description"><?php esc_html_e( 'Si la página bloqueada es también origen de una regla, primero se aplica esa regla. Las exclusiones (editores, bots) también valen para el bloqueo.', 'f-country-redirect' ); ?></p>
+			<?php endif; ?>
 		<?php endif; ?>
 	<?php endif; ?>
 

@@ -10,18 +10,26 @@
 	} );
 
 	/**
-	 * Rule source: show the content selector or the path field for the chosen type.
+	 * Rule source: show the content selector or the path field for the chosen type. The
+	 * market lock row is hidden (and its fields disabled, so they are not sent) for path rules.
 	 */
 	function initSourceType() {
 		var cell = document.querySelector( '.fcr-source' );
 		if ( ! cell ) {
 			return;
 		}
+		var lockRow = document.querySelector( '.fcr-lock-row' );
 		function sync() {
 			var checked = cell.querySelector( 'input[name="source_type"]:checked' );
 			var byPath = checked && 'path' === checked.value;
 			cell.querySelector( '.fcr-source-id' ).hidden = byPath;
 			cell.querySelector( '.fcr-source-path' ).hidden = ! byPath;
+			if ( lockRow ) {
+				lockRow.hidden = byPath;
+				lockRow.querySelectorAll( 'input, select' ).forEach( function ( field ) {
+					field.disabled = byPath;
+				} );
+			}
 		}
 		cell.addEventListener( 'change', function ( e ) {
 			if ( 'source_type' === e.target.name ) {

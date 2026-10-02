@@ -3,7 +3,7 @@
 Redirección de visitantes por país detectado a partir de su IP, con reglas por página y compatibilidad con plugins de caché.
 
 - **Autor:** Fabio Baccaglioni · https://www.fabio.com.ar · fabiomb@gmail.com
-- **Versión:** 1.14.0
+- **Versión:** 1.15.0
 - **Licencia:** MIT
 
 ---
@@ -122,6 +122,7 @@ Cada regla define el comportamiento de un **origen**:
   - Las reglas por ruta **no participan del hreflang automático** (2.6) ni de la detección de ciclos (no tienen una página a la que volver).
 - **Destino por defecto:** para cualquier país sin destino específico (dejalo vacío para no redirigir por defecto).
 - **Destinos por país:** grupos de códigos ISO de 2 letras (`US, CA, MX`) y/o **regiones** (`@EU`, `@LATAM`…) que apuntan a un destino.
+- **Bloqueo de mercado** (opcional, solo reglas por ID) y **País no detectado**: ver “Bloqueo de mercado” más abajo.
 
 **Regiones:** en un grupo podés usar, además de países:
 
@@ -154,7 +155,28 @@ La búsqueda usa `admin-ajax.php?action=fcr_search_pages` (parámetros `q`, `pos
 **Validación al guardar:**
 
 - **Errores** (la regla no se guarda y el formulario vuelve con lo que cargaste): falta la página origen; códigos que no son ISO 3166-1 válidos (con sugerencia para errores comunes, por ejemplo `UK` → `GB`, `EL` → `GR`; se acepta `XK` para Kosovo); grupo con países pero sin destino; grupo con destino pero sin países; el mismo país en dos grupos de la misma regla.
-- **Avisos** (la regla se guarda): una página destino **no publicada** o que ya no existe (mientras tanto esos visitantes no se redirigen); otra regla activa usa el mismo origen (misma página o misma ruta; solo se aplica la primera de la lista); posible **ciclo de redirección** entre reglas con destinos a páginas del sitio (A → B → A, o cadenas más largas), indicando para qué países ocurre. Las auto-referencias (permanecer) no cuentan como ciclo; los destinos con URL no se siguen.
+- **Avisos** (la regla se guarda): una página destino **no publicada** o que ya no existe (mientras tanto esos visitantes no se redirigen); otra regla activa usa el mismo origen (misma página o misma ruta; solo se aplica la primera de la lista); posible **ciclo de redirección** entre reglas con destinos a páginas del sitio (A → B → A, o cadenas más largas), indicando para qué países ocurre. Las auto-referencias (permanecer) no cuentan como ciclo; los destinos con URL no se siguen. Con **bloqueo de mercado**: el bloqueo no tiene páginas destino del sitio (no hace nada), una página destino también está bloqueada por otra regla, el bloqueo puede formar un ciclo entre reglas (también para visitantes sin país detectado) o la regla es por ruta (el bloqueo se quita al guardar).
+
+#### Bloqueo de mercado
+
+Sin bloqueo, el plugin solo actúa en la **página origen**: alguien que abre directamente una página destino (un enlace compartido, un resultado de búsqueda, el historial) la ve aunque sea de otro mercado. Con **Bloqueo de mercado: las páginas destino de esta regla solo se muestran a los países de su grupo** (`market_lock`, desactivado por defecto), cada **página destino del sitio** de la regla (destino por defecto o de un grupo, distinta de la página origen) queda “bloqueada”: cuando alguien la abre, se calcula a dónde lo mandaría la regla desde la página origen.
+
+- Si la regla lo manda **a esta misma página**, la ve normalmente.
+- Si lo manda a **otra página o a una URL externa**, se lo redirige ahí.
+- Si para su país corresponde **permanecer** en la página origen o **no hay destino**, se lo redirige a la **página origen**.
+- **País no detectado** (`lock_unknown`): *enviar a la página origen (recomendado)* lo trata como a un país sin grupo (va adonde lo mandaría la página origen: el destino por defecto, o la propia página origen si es “permanecer” o está vacío); *permitir* le muestra la página.
+
+Ejemplo: origen *Precios* con destino por defecto *Precios* (permanecer), `AR` → *Precios Argentina* y `US` → *Precios USA*. Un visitante de Estados Unidos que abre *Precios Argentina* va a *Precios USA*; uno de Japón vuelve a *Precios*; uno de Argentina la ve.
+
+- **Varias reglas con bloqueo sobre la misma página:** se muestra si **alguna** de ellas manda al visitante ahí; si no, decide la primera regla de la lista (con un destino publicado). Al guardar se avisa que la página es destino de otra regla con bloqueo.
+- **Página origen y bloqueada a la vez:** primero se aplica la regla de la que es origen (como siempre); si esa regla no redirige (permanecer o sin destino), se aplica el bloqueo.
+- **Sin ciclos:** el destino del bloqueo sale de la propia regla, así que al llegar a esa página el visitante ya está donde le corresponde. Si por la combinación con otras reglas la redirección lo devolvería a la misma página (por ejemplo dos reglas con bloqueo cuyos orígenes son destinos de la otra), no se redirige: el visitante se queda y la validación avisa el posible ciclo.
+- **Nunca** se redirige a la misma página ni a páginas no publicadas: si no hay a dónde mandarlo (por ejemplo, la página origen no está publicada), el visitante ve la página.
+- **Exclusiones:** las mismas que en la página origen: bots, usuarios que pueden editar **la página bloqueada**, vistas previas y el Personalizador; el filtro `fcr_skip_visitor` recibe el ID de la página bloqueada. El modo de prueba (`?fcr_country=XX`) las saltea, como siempre. Se conservan los parámetros de la URL (según **Conservar parámetros de la URL**), se usa el **Código de redirección** configurado y la redirección se cuenta en las **estadísticas** de la regla.
+- **Reglas por ruta:** no admiten el bloqueo (no tienen una página origen a la que volver). En la pantalla la opción se oculta; si llega igual (formulario o importación) se quita con un aviso, y nunca se aplica.
+- Los destinos con **URL externa** no se bloquean (no son páginas de este sitio).
+- **Modo de caché:** el bloqueo funciona en ambos modos. En modo **Servidor** no se puede evitar, pero las páginas bloqueadas, igual que las páginas origen, tienen que quedar **fuera de la caché de página** (o la caché tiene que variar por país). En modo **Cliente** el script también se imprime en las páginas bloqueadas y la caché no es problema, pero un visitante que desactive JavaScript ve la página: para este requisito usá el modo Servidor (la pantalla de reglas lo recuerda junto a la casilla).
+- El hreflang automático (2.6) no cambia: los bots no se redirigen y ven el conjunto completo de variantes.
 
 ### 2.4 País provisto por el servidor / CDN
 
@@ -214,7 +236,7 @@ Variable del servidor: `MM_COUNTRY_CODE` (también se encuentra como `REDIRECT_M
 Pestaña **Diagnóstico** (requiere `manage_options`):
 
 - **Tu conexión:** IP detectada, `REMOTE_ADDR`, las cabeceras presentes (`CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP`, `CF-IPCountry` y, con la fuente servidor / CDN, la variable configurada) indicando si se tienen en cuenta o por qué se ignoran, la fuente (y su respaldo), el país resuelto y el tiempo que tardó. Es la request del propio panel, que pasa por el mismo CDN / proxy que los visitantes; no lee ni escribe la caché IP → País (con la API de ipinfo hace una consulta real).
-- **Probar una IP o un país:** resuelve una IP con la fuente activa (o su respaldo) **sin caché**, o usa directamente un código de país, y muestra para **cada regla** qué pasaría: redirige (con la URL), permanece en la página origen, sin redirección (no hay destino) o destino no publicado; las reglas inactivas o sin efecto (otra regla anterior con la misma página origen) se marcan como tales. No depende de la URL actual.
+- **Probar una IP o un país:** resuelve una IP con la fuente activa (o su respaldo) **sin caché**, o usa directamente un código de país, y muestra para **cada regla** qué pasaría: redirige (con la URL), permanece en la página origen, sin redirección (no hay destino) o destino no publicado; las reglas inactivas o sin efecto (otra regla anterior con la misma página origen) se marcan como tales. Si hay reglas con **bloqueo de mercado**, una segunda tabla muestra para cada página bloqueada si ese país **puede verla** o a dónde se lo **redirige** (o por qué no se redirige: no hay a dónde, o formaría un ciclo). No depende de la URL actual.
 - **Estado:** fuente y su estado, último error de la API, base local (tipo, tamaño, fecha y antigüedad), actualización automática (próxima y última), modo de caché, código de redirección, modo de prueba (alerta si está activo), conservar parámetros, configuración de proxies y estadísticas.
 - **Estadísticas** (opcional, ajuste **Estadísticas**, desactivado por defecto): contadores agregados por regla × país × día, **sin IPs**, en la opción `fcr_stats` (sin autoload), con los últimos **90 días** (lo más viejo se borra al escribir). Se cuenta cada redirección emitida: en modo Servidor al redirigir y en modo Cliente cuando el endpoint REST devuelve un destino; las visitas simuladas con `?fcr_country` no cuentan. La pantalla muestra el total de los últimos 30 días por regla y país y permite **Reiniciar estadísticas**.
   - **Costo:** sin object cache persistente, cada redirección lee y reescribe `fcr_stats` (una lectura y una escritura en la base de datos). Con object cache persistente (Redis, Memcached) los conteos se acumulan en el object cache y se escriben como máximo cada 5 minutos (o al abrir Diagnóstico); con mucha concurrencia o si el object cache descarta el buffer se pueden perder algunos conteos, así que los números son aproximados.
@@ -237,20 +259,20 @@ Con **Ajustes → hreflang automático** activo (desactivado por defecto, para n
 
 En **Reglas → Herramientas** (requiere `manage_options`):
 
-- **Exportar** descarga un JSON `{ plugin, version, exported_at, site_url, rules: [...], settings? }`. Cada referencia a una página o entrada del sitio lleva también su `slug`, `path` (relativo al inicio) y tipo (`source_ref`, `default_destination_ref`, `destination_ref`), para poder encontrarla en otro sitio. Con la opción de ajustes se incluyen los ajustes, **nunca** el token de ipinfo ni la license key de MaxMind.
+- **Exportar** descarga un JSON `{ plugin, version, exported_at, site_url, rules: [...], settings? }`. Cada regla incluye `market_lock` y `lock_unknown`; al importar se sanean y, si faltan (exportaciones anteriores a 1.15), la regla queda sin bloqueo. Cada referencia a una página o entrada del sitio lleva también su `slug`, `path` (relativo al inicio) y tipo (`source_ref`, `default_destination_ref`, `destination_ref`), para poder encontrarla en otro sitio. Con la opción de ajustes se incluyen los ajustes, **nunca** el token de ipinfo ni la license key de MaxMind.
 - **Importar** (JSON de hasta 1 MB) en modo **Reemplazar** o **Agregar** (las reglas agregadas reciben ids nuevos). Cada referencia se busca por ID con el mismo slug, después por ruta y por último por slug. Una regla con páginas que no se encuentran se importa **desactivada** con un aviso; cada regla pasa por la misma validación que el formulario y las que tienen errores se omiten. Al terminar se muestra un resumen. Opcionalmente se importan los ajustes del archivo: solo claves conocidas, con tipos y valores válidos, y sin tocar las credenciales.
 
 **WP-CLI** (solo se carga cuando corre WP-CLI):
 
 | Comando | Uso |
 | --- | --- |
-| `wp fcr rules list [--format=table\|json\|csv\|yaml]` | Lista las reglas. |
+| `wp fcr rules list [--format=table\|json\|csv\|yaml]` | Lista las reglas (la columna `lock` indica el bloqueo de mercado). |
 | `wp fcr rules export [--file=<archivo>] [--settings]` | Exporta el JSON (a un archivo o a la salida). |
 | `wp fcr rules import <archivo> [--mode=replace\|append] [--dry-run] [--settings]` | Importa; con `--dry-run` solo informa. |
 | `wp fcr db update` | Descarga e instala la base local de la fuente activa (mismo bloqueo que el botón). |
 | `wp fcr db info [--format=…]` | Estado de la base local y de la actualización automática. |
 | `wp fcr lookup <ip>` | País de una IP con la fuente activa, sin caché. |
-| `wp fcr resolve <page_id> <país>` | Qué haría la regla de ese contenido para un país (`redirect`, `stay`, `none`, `unavailable`). |
+| `wp fcr resolve <page_id> <país>` | Qué haría la regla de ese contenido para un país (`redirect`, `stay`, `none`, `unavailable`). Si es una página bloqueada (y su propia regla, si tiene, no redirige), también el resultado del bloqueo: `lock allow`, `lock redirect <url>`, `lock unavailable` o `lock loop`. |
 
 ### 2.8 Contenido por país (shortcode y bloque)
 
@@ -271,20 +293,23 @@ Para diferencias menores entre mercados sin duplicar páginas:
 ## 3. Cómo funciona
 
 ```
-Visitante abre la página origen
+Visitante abre la página origen (o una página destino con bloqueo de mercado)
         │
-        ├─ Modo Servidor:  PHP resuelve país por IP → redirige (301/302)
+        ├─ Modo Servidor:  PHP resuelve país por IP → regla de la página → si no redirige, bloqueo → redirige (302/307/301)
         │
         └─ Modo Cliente:   JS inline en el <head> llama al endpoint REST → si hay destino, redirige en el navegador
 ```
+
+- **Bloqueo de mercado** (2.3): en una página destino bloqueada se calcula a dónde mandaría la regla al visitante desde la página origen; si no es esta página, se lo redirige ahí (o a la página origen).
 
 - El país se resuelve **siempre en el servidor** (por IP). El modo Cliente solo cambia *dónde* se dispara la redirección, para no romper la caché de página.
 - **Solo páginas publicadas:** si una página destino deja de estar publicada (borrador, programada, privada, papelera), no se redirige a ella: el visitante se queda en la página origen en lugar de recibir un 404.
 - **Prevención de loops:** nunca se redirige una página hacia sí misma (comparación por ID y por URL canónica de la página origen: host, ruta y query string normalizados). Que el destino sea la misma página origen significa "quedarse".
 - **Endpoint REST** (lo usa el modo Cliente): `GET /wp-json/f-country-redirect/v1/resolve?page_id=ID[&path=/ruta/]` → `{ "redirect": "https://…" | null }`.
+  - Si `page_id` es una página destino con **bloqueo de mercado**, y su propia regla (si es origen de una) no redirige, devuelve el destino del bloqueo para ese visitante, o `null` si puede verla. La forma de la respuesta no cambia.
   - Parámetros: `page_id` (el contenido que se está viendo, `0` si no es uno), `path` (solo para reglas por ruta: el script manda `location.pathname`; se acepta únicamente una ruta absoluta sin dominio, se recortan query y fragmento) y `fcr_country` (opcional, solo con Modo de prueba activo).
   - **Anti-loop de reglas por ruta:** si el destino es una URL del sitio cuya ruta es la misma que la del pedido (por ejemplo `/tienda/*` → `/tienda/ar/` visto desde `/tienda/ar/`), se considera “permanecer”.
-  - Aplica las mismas exclusiones que el modo Servidor: bots y usuarios que pueden editar la página (detectados por la cookie de sesión, sin nonce).
+  - Aplica las mismas exclusiones que el modo Servidor: bots y usuarios que pueden editar la página (la origen o la bloqueada; detectados por la cookie de sesión, sin nonce).
   - **Todas** las respuestas, incluso `{"redirect":null}`, se envían con `Cache-Control: no-store, max-age=0` y los encabezados no-cache de WordPress, para que ningún CDN las guarde.
   - El destino no incluye los parámetros de la página: el script los agrega en el navegador si **Conservar parámetros de la URL** está activo.
 
@@ -328,12 +353,12 @@ Funciona en ambos modos de caché: en modo Cliente, el script lee el parámetro 
 Si usás WP Super Cache, W3 Total Cache, LiteSpeed, etc., la redirección PHP puede quedar "congelada" en el HTML cacheado. Para evitarlo:
 
 1. En **Ajustes → Modo de caché**, elegí **Cliente (JavaScript + REST)**.
-2. Un script pequeño se imprime **inline al principio del `<head>`** (`<script id="f-country-redirect-js">`, antes de los estilos y scripts del tema) en **todas** las páginas que son origen de una regla, sin importar quién genere la caché (visitante, bot o editor). Consulta el endpoint REST, que no se cachea (`fetch` con `cache: 'no-store'`), y si hay destino redirige con `location.replace`. No hay archivo `.js` aparte que descargar: el contenido se lee de `public/assets/f-country-redirect.js`.
+2. Un script pequeño se imprime **inline al principio del `<head>`** (`<script id="f-country-redirect-js">`, antes de los estilos y scripts del tema) en **todas** las páginas que son origen de una regla o destino con **bloqueo de mercado**, sin importar quién genere la caché (visitante, bot o editor). Consulta el endpoint REST, que no se cachea (`fetch` con `cache: 'no-store'`), y si hay destino redirige con `location.replace`. No hay archivo `.js` aparte que descargar: el contenido se lee de `public/assets/f-country-redirect.js`.
 3. Las exclusiones de bots y de usuarios que pueden editar la página se aplican **en el endpoint REST**, por visitante. Esos usuarios se detectan por la cookie de sesión de WordPress aunque la llamada no lleve nonce. El script no se imprime en vistas previas ni en el Personalizador.
 4. **Anti-parpadeo** (activado por defecto): el script oculta la página (`html.fcr-pending { visibility: hidden }`) hasta que llega la respuesta, así el visitante que va a ser redirigido no ve la página origen un instante. Si no hay que redirigir, si la consulta falla (red, error del servidor, respuesta inválida, error de JavaScript) o si pasa el **tiempo máximo** (`Mostrarla igual después de`, 1500 ms por defecto, entre 300 y 5000), la página se muestra. Si hay destino, sigue oculta mientras el navegador navega (con el mismo tiempo máximo como resguardo). El estilo lo agrega el propio script: sin JavaScript nunca se oculta nada.
 5. Si usás un plugin de optimización que **difiere o retrasa JavaScript** (WP Rocket “Delay JavaScript execution”, LiteSpeed “JS Delayed”, Autoptimize, etc.), excluí el script `f-country-redirect-js` (o el texto `FCountryRedirect`): si se retrasa hasta la primera interacción, la redirección llega tarde y el anti-parpadeo solo se resuelve por tiempo máximo.
 
-> **Requisito estricto de mercados:** el modo Cliente depende de JavaScript. Un visitante que lo desactive, o un bot, ve la página origen sin redirección. Si ningún visitante debe poder ver el contenido de otro mercado, usá el modo **Servidor**: es el único que no se puede evitar desde el navegador (y combinalo con una caché de página que varíe por país, o excluí las páginas origen de la caché).
+> **Requisito estricto de mercados:** activá el **bloqueo de mercado** en las reglas (2.3): sin él, quien abre directamente una página destino la ve aunque sea de otro mercado. Además, el modo Cliente depende de JavaScript: un visitante que lo desactive, o un bot, ve la página sin redirección. Si ningún visitante debe poder ver el contenido de otro mercado, usá el modo **Servidor**: es el único que no se puede evitar desde el navegador (y combinalo con una caché de página que varíe por país, o excluí de la caché las páginas origen y las páginas bloqueadas).
 
 ## 5. Fuentes de datos
 
@@ -388,6 +413,6 @@ f-country-redirect/
 | --- | --- | --- |
 | `FCR_DATA_DIR` | Constante | Ruta absoluta del directorio de la base MMDB (por ejemplo, fuera del docroot). |
 | `FCR_ALLOW_INSECURE_DOWNLOAD` | Constante | `true` permite reintentar la descarga sin verificar SSL fuera de entornos `local`. Bajo tu responsabilidad. |
-| `fcr_skip_visitor` | Filtro | `( bool $skip, int $page_id )`: decide si el visitante actual queda excluido de la redirección. |
+| `fcr_skip_visitor` | Filtro | `( bool $skip, int $page_id )`: decide si el visitante actual queda excluido de la redirección (`$page_id` es la página que se está viendo: la origen o la bloqueada por el bloqueo de mercado). |
 | `fcr_cloudflare_ranges` | Filtro | `( string[] $ranges )`: rangos CIDR de Cloudflare aceptados para `CF-Connecting-IP`. |
 | `fcr_ipinfo_timeout` | Filtro | `( float $timeout )`: timeout en segundos de la API de ipinfo (por defecto 2). |

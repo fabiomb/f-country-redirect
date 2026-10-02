@@ -53,7 +53,7 @@ class FCR_Frontend {
 	 *
 	 * Shared by the server redirect and the REST endpoint so both apply the same rules.
 	 *
-	 * @param int $page_id Source page id.
+	 * @param int $page_id Page being viewed (source page or market-locked destination).
 	 * @return bool
 	 */
 	public static function is_excluded_visitor( $page_id ) {
@@ -69,7 +69,7 @@ class FCR_Frontend {
 		 * Filter whether the current visitor is excluded from the redirect.
 		 *
 		 * @param bool $skip    Whether to skip the redirect.
-		 * @param int  $page_id Source page id.
+		 * @param int  $page_id Page being viewed (source or market-locked page).
 		 */
 		return (bool) apply_filters( 'fcr_skip_visitor', $skip, (int) $page_id );
 	}
@@ -79,7 +79,7 @@ class FCR_Frontend {
 	 *
 	 * REST requests without a nonce run as user 0, so fall back to the logged_in cookie.
 	 *
-	 * @param int $page_id Source page id.
+	 * @param int $page_id Page being viewed.
 	 * @return bool
 	 */
 	private static function visitor_can_edit( $page_id ) {
@@ -109,26 +109,47 @@ class FCR_Frontend {
 
 		$page_id = FCR_Plugin::current_page_id();
 		$path    = FCR_Rules::current_path();
-		if ( ! FCR_Rules::find_for_request( $page_id, $path ) || self::is_excluded_visitor( $page_id ) ) {
+		$match   = FCR_Rules::find_for_request( $page_id, $path );
+		$locked  = (bool) FCR_Rules::locking_rules( $page_id ); // Market lock (#26): a locked destination page.
+		if ( ( ! $match && ! $locked ) || self::is_excluded_visitor( $page_id ) ) {
 			return;
 		}
 
-		$country  = FCR_Geolocation::resolve_country();
-		$redirect = FCR_Redirect_Engine::resolve_request( $page_id, $path, $country );
+		$country = FCR_Geolocation::resolve_country();
 
+		// The page's own rule runs first; the lock applies when it does not redirect (stay / none).
+		$redirect = $match ? FCR_Redirect_Engine::resolve_request( $page_id, $path, $country ) : null;
 		if ( $redirect ) {
-			$target = $redirect['url'];
-			FCR_Stats::record( $redirect['rule']['id'], $country );
-			if ( FCR_Settings::get( 'preserve_query', true ) && ! empty( $_SERVER['QUERY_STRING'] ) ) {
-				// Raw on purpose: with_query() keeps the original encoding and escapes the result.
-				$query  = wp_unslash( $_SERVER['QUERY_STRING'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-				$target = FCR_Redirect_Engine::with_query( $target, $query, self::routing_query_vars() );
-			}
-			// The answer depends on the visitor: never cacheable (nocache_headers() before redirecting).
-			nocache_headers();
-			wp_redirect( $target, self::redirect_status(), 'F Country Redirect' ); // phpcs:ignore WordPress.Security.SafeRedirect
-			exit;
+			$this->redirect( $redirect['url'], $redirect['rule']['id'], $country );
 		}
+
+		if ( $locked ) {
+			$lock = FCR_Redirect_Engine::explain_lock( $page_id, $country );
+			if ( 'redirect' === $lock['action'] ) {
+				$this->redirect( $lock['url'], $lock['rule']['id'], $country );
+			}
+		}
+	}
+
+	/**
+	 * Count and send a redirect (configured status, X-Redirect-By, no-cache) and stop.
+	 *
+	 * @param string      $target  Absolute target URL.
+	 * @param string      $rule_id Rule that decided.
+	 * @param string|null $country Visitor country.
+	 * @return void
+	 */
+	private function redirect( $target, $rule_id, $country ) {
+		FCR_Stats::record( $rule_id, $country );
+		if ( FCR_Settings::get( 'preserve_query', true ) && ! empty( $_SERVER['QUERY_STRING'] ) ) {
+			// Raw on purpose: with_query() keeps the original encoding and escapes the result.
+			$query  = wp_unslash( $_SERVER['QUERY_STRING'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$target = FCR_Redirect_Engine::with_query( $target, $query, self::routing_query_vars() );
+		}
+		// The answer depends on the visitor: never cacheable (nocache_headers() before redirecting).
+		nocache_headers();
+		wp_redirect( $target, self::redirect_status(), 'F Country Redirect' ); // phpcs:ignore WordPress.Security.SafeRedirect
+		exit;
 	}
 
 	/**
@@ -145,7 +166,8 @@ class FCR_Frontend {
 	 * Print the client-side resolver inline at the top of <head> in client cache mode.
 	 *
 	 * The HTML may be stored by a page cache, so the script is printed on every
-	 * source page regardless of the visitor; audience checks run in the REST endpoint.
+	 * source page and every market-locked destination page (#26) regardless of the
+	 * visitor; audience checks run in the REST endpoint.
 	 * public/assets/f-country-redirect.js is the single source: it is read and inlined
 	 * (no extra request, runs before the page paints).
 	 *
@@ -161,7 +183,7 @@ class FCR_Frontend {
 
 		$page_id = FCR_Plugin::current_page_id();
 		$match   = FCR_Rules::find_for_request( $page_id, FCR_Rules::current_path() );
-		if ( ! $match ) {
+		if ( ! $match && ! FCR_Rules::locking_rules( $page_id ) ) {
 			return;
 		}
 
@@ -173,7 +195,7 @@ class FCR_Frontend {
 		$config = array(
 			'endpoint'      => esc_url_raw( rest_url( 'f-country-redirect/v1/resolve' ) ),
 			'pageId'        => $page_id,
-			'byPath'        => 0 === strpos( $match['key'], 'path:' ), // Path rule: the script sends location.pathname.
+			'byPath'        => $match && 0 === strpos( $match['key'], 'path:' ), // Path rule: the script sends location.pathname.
 			'preserveQuery' => (bool) FCR_Settings::get( 'preserve_query', true ),
 			'dropParams'    => self::routing_query_vars(),
 			'antiFlicker'   => (bool) FCR_Settings::get( 'anti_flicker', true ),

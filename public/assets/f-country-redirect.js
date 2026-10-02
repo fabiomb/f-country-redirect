@@ -1,8 +1,9 @@
 /* global FCountryRedirect */
 /*
  * F Country Redirect: client (cache) mode. Printed inline at the top of <head> on
- * source pages, after the FCountryRedirect config object. Asks the REST endpoint
- * where this visitor must go and redirects; fails silently otherwise.
+ * source pages and market-locked destination pages, after the FCountryRedirect config
+ * object. Asks the REST endpoint where this visitor must go and redirects; fails
+ * silently otherwise.
  *
  * Anti-flicker (optional): hides <html> until the answer arrives. The page is shown
  * again on "no redirect", on any error and after the safety timeout, so it can never
