@@ -36,8 +36,13 @@ class FCR_Rest {
 				'callback'            => array( $this, 'resolve' ),
 				'args'                => array(
 					'page_id' => array(
-						'required'          => true,
+						'default'           => 0,
 						'sanitize_callback' => 'absint',
+					),
+					// location.pathname of the page, for path rules (#22).
+					'path'    => array(
+						'default'           => '',
+						'sanitize_callback' => array( __CLASS__, 'sanitize_path' ),
 					),
 				),
 			)
@@ -54,23 +59,62 @@ class FCR_Rest {
 		$response = array( 'redirect' => null );
 
 		if ( ! FCR_Settings::is_enabled() ) {
-			return rest_ensure_response( $response );
+			return $this->respond( $response );
 		}
 
 		$page_id = (int) $request->get_param( 'page_id' );
-		if ( ! FCR_Rules::find_by_source( $page_id ) ) {
-			return rest_ensure_response( $response );
+		$raw     = (string) $request->get_param( 'path' );
+		$path    = '' !== $raw ? FCR_Rules::relative_path( $raw ) : null;
+		if ( ! FCR_Rules::find_for_request( $page_id, $path ) ) {
+			return $this->respond( $response );
 		}
 
-		if ( ! FCR_Geolocation::simulated_country() && FCR_Settings::get( 'skip_bots', true ) && FCR_Plugin::is_bot() ) {
-			return rest_ensure_response( $response );
+		// Same audience rules as server mode (admins, bots), evaluated per visitor.
+		if ( FCR_Frontend::is_excluded_visitor( $page_id ) ) {
+			return $this->respond( $response );
 		}
 
-		$country            = FCR_Geolocation::resolve_country();
-		$response['redirect'] = FCR_Redirect_Engine::resolve( $page_id, $country );
+		$country  = FCR_Geolocation::resolve_country();
+		$redirect = FCR_Redirect_Engine::resolve_request( $page_id, $path, $country );
+		if ( $redirect ) {
+			$response['redirect'] = $redirect['url'];
+			FCR_Stats::record( $redirect['rule']['id'], $country );
+		}
 
-		$rest = rest_ensure_response( $response );
+		return $this->respond( $response );
+	}
+
+	/**
+	 * Sanitize the path parameter: an absolute path (no scheme/host), without query or
+	 * fragment, without control characters, at most 2048 characters.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string Path, or '' when invalid.
+	 */
+	public static function sanitize_path( $value ) {
+		$value = (string) $value;
+		if ( '' === $value || strlen( $value ) > 2048 || '/' !== $value[0] || 0 === strpos( $value, '//' ) || preg_match( '/[\x00-\x1F\x7F]/', $value ) ) {
+			return '';
+		}
+		return (string) strtok( $value, '?#' );
+	}
+
+	/**
+	 * Build a non-cacheable REST response, so no CDN or proxy stores a per-visitor answer.
+	 *
+	 * @param array $data Response body.
+	 * @return WP_REST_Response
+	 */
+	private function respond( array $data ) {
+		$rest = rest_ensure_response( $data );
+
+		foreach ( wp_get_nocache_headers() as $name => $value ) {
+			if ( false !== $value && '' !== $value ) {
+				$rest->header( $name, $value );
+			}
+		}
 		$rest->header( 'Cache-Control', 'no-store, max-age=0' );
+
 		return $rest;
 	}
 }

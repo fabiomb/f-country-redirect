@@ -27,7 +27,7 @@ $fcr_can_download = ( $fcr_source && '' !== trim( (string) $fcr_token ) );
 			<?php
 			printf(
 				/* translators: %s: settings page URL. */
-				wp_kses_post( __( 'La fuente actual es <strong>ipinfo.io (API)</strong>, que no usa base local. Para descargar un archivo MMDB, elegí una opción “local” en <a href="%s">Ajustes</a>.', 'f-country-redirect' ) ),
+				wp_kses_post( __( 'La fuente actual no usa base local. Para descargar un archivo MMDB, elegí una opción “local” (o una fuente de respaldo local para “País provisto por el servidor / CDN”) en <a href="%s">Ajustes</a>.', 'f-country-redirect' ) ),
 				esc_url( admin_url( 'admin.php?page=fcr-settings' ) )
 			);
 			?>
@@ -39,7 +39,7 @@ $fcr_can_download = ( $fcr_source && '' !== trim( (string) $fcr_token ) );
 	<table class="form-table" role="presentation">
 		<tr>
 			<th scope="row"><?php esc_html_e( 'Fuente activa', 'f-country-redirect' ); ?></th>
-			<td><strong><?php echo esc_html( $fcr_source ? $fcr_source_labels[ $fcr_source ] : __( 'ipinfo.io (API, sin base local)', 'f-country-redirect' ) ); ?></strong></td>
+			<td><strong><?php echo esc_html( $fcr_source ? $fcr_source_labels[ $fcr_source ] : __( 'Ninguna (la fuente elegida no usa base local)', 'f-country-redirect' ) ); ?></strong></td>
 		</tr>
 		<tr>
 			<th scope="row"><?php esc_html_e( 'Archivo local', 'f-country-redirect' ); ?></th>
@@ -64,10 +64,47 @@ $fcr_can_download = ( $fcr_source && '' !== trim( (string) $fcr_token ) );
 			<td><?php echo $fcr_last ? esc_html( wp_date( 'Y-m-d H:i', $fcr_last ) ) : esc_html__( 'Nunca', 'f-country-redirect' ); ?></td>
 		</tr>
 		<tr>
+			<th scope="row"><?php esc_html_e( 'Actualización automática', 'f-country-redirect' ); ?></th>
+			<td>
+				<?php
+				$fcr_intervals = array(
+					'weekly' => __( 'Semanal', 'f-country-redirect' ),
+					'daily'  => __( 'Diaria', 'f-country-redirect' ),
+					'off'    => __( 'Desactivada', 'f-country-redirect' ),
+				);
+				$fcr_next      = wp_next_scheduled( FCR_Auto_Update::HOOK );
+				$fcr_auto_last = FCR_Auto_Update::last_result();
+				echo esc_html( $fcr_intervals[ FCR_Auto_Update::interval() ] );
+				if ( $fcr_next ) {
+					/* translators: %s: date and time of the next run. */
+					echo ' · ' . esc_html( sprintf( __( 'próxima: %s', 'f-country-redirect' ), wp_date( 'Y-m-d H:i', $fcr_next ) ) );
+				} elseif ( 'off' !== FCR_Auto_Update::interval() ) {
+					echo ' · ' . esc_html__( 'no programada (falta una fuente local o su credencial)', 'f-country-redirect' );
+				}
+				?>
+				— <a href="<?php echo esc_url( admin_url( 'admin.php?page=fcr-settings' ) ); ?>"><?php esc_html_e( 'cambiar en Ajustes', 'f-country-redirect' ); ?></a>
+				<?php if ( $fcr_auto_last ) : ?>
+					<br /><span class="description">
+						<?php
+						if ( true === $fcr_auto_last['success'] ) {
+							$fcr_auto_state = __( 'correcta', 'f-country-redirect' );
+						} elseif ( false === $fcr_auto_last['success'] ) {
+							$fcr_auto_state = __( 'falló', 'f-country-redirect' );
+						} else {
+							$fcr_auto_state = __( 'omitida', 'f-country-redirect' );
+						}
+						/* translators: 1: date and time, 2: result (correcta / falló / omitida), 3: message. */
+						echo esc_html( sprintf( __( 'Última automática: %1$s, %2$s. %3$s', 'f-country-redirect' ), wp_date( 'Y-m-d H:i', (int) $fcr_auto_last['time'] ), $fcr_auto_state, $fcr_auto_last['message'] ) );
+						?>
+					</span>
+				<?php endif; ?>
+			</td>
+		</tr>
+		<tr>
 			<th scope="row"><?php esc_html_e( 'Credencial', 'f-country-redirect' ); ?></th>
 			<td>
 				<?php if ( ! $fcr_source ) : ?>
-					<span class="description"><?php esc_html_e( 'No aplica (modo API).', 'f-country-redirect' ); ?></span>
+					<span class="description"><?php esc_html_e( 'No aplica (sin base local).', 'f-country-redirect' ); ?></span>
 				<?php elseif ( $fcr_token ) : ?>
 					<span class="fcr-badge fcr-on"><?php esc_html_e( 'Configurada', 'f-country-redirect' ); ?></span>
 				<?php else : ?>
@@ -83,9 +120,9 @@ $fcr_can_download = ( $fcr_source && '' !== trim( (string) $fcr_token ) );
 		<button type="button" class="button" id="fcr-db-clear" <?php disabled( ! $fcr_info['present'] ); ?>><?php esc_html_e( 'Borrar base local', 'f-country-redirect' ); ?></button>
 	</p>
 
-	<div id="fcr-db-progress" class="fcr-progress" style="display:none;">
-		<div class="fcr-progress-bar"><span></span></div>
-		<p class="fcr-progress-text" aria-live="polite"></p>
+	<div id="fcr-db-progress" class="fcr-progress" style="display:none;" aria-busy="false">
+		<div class="fcr-progress-bar" role="progressbar" aria-label="<?php esc_attr_e( 'Estado de la descarga', 'f-country-redirect' ); ?>"><span></span></div>
+		<p class="fcr-progress-text" role="status" aria-live="polite"></p>
 	</div>
 
 	<hr />

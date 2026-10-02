@@ -1,0 +1,30 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 2,
+	"name": "f-country-redirect/country-content",
+	"title": "Contenido por país",
+	"description": "Muestra su contenido solo a visitantes de ciertos países o regiones (se decide en el servidor).",
+	"category": "design",
+	"icon": "admin-site-alt3",
+	"keywords": [ "país", "geo", "country" ],
+	"textdomain": "f-country-redirect",
+	"attributes": {
+		"include": {
+			"type": "string",
+			"default": ""
+		},
+		"exclude": {
+			"type": "string",
+			"default": ""
+		},
+		"unknown": {
+			"type": "string",
+			"default": "hide",
+			"enum": [ "hide", "show" ]
+		}
+	},
+	"supports": {
+		"html": false
+	},
+	"editorScript": "fcr-country-content-editor"
+}

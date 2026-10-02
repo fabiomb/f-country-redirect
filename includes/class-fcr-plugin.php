@@ -39,6 +39,9 @@ class FCR_Plugin {
 
 		( new FCR_Frontend() )->register();
 		( new FCR_Rest() )->register();
+		( new FCR_Auto_Update() )->register();
+		( new FCR_Hreflang() )->register();
+		( new FCR_Content() )->register();
 
 		if ( is_admin() ) {
 			( new FCR_Admin() )->register();
@@ -63,6 +66,7 @@ class FCR_Plugin {
 		if ( false === get_option( FCR_Settings::OPTION, false ) ) {
 			update_option( FCR_Settings::OPTION, FCR_Settings::defaults() );
 		}
+		FCR_Auto_Update::schedule();
 	}
 
 	/**
@@ -71,7 +75,8 @@ class FCR_Plugin {
 	 * @return void
 	 */
 	public static function deactivate() {
-		// Intentionally keep data on deactivation; cleanup happens on uninstall.
+		// Keep data on deactivation (cleanup happens on uninstall); only stop the cron event.
+		FCR_Auto_Update::unschedule();
 	}
 
 	/**
@@ -80,14 +85,20 @@ class FCR_Plugin {
 	 * @return int
 	 */
 	public static function current_page_id() {
-		if ( is_front_page() ) {
+		// page_on_front is only meaningful when the front page shows a static page; with
+		// "latest posts" it may still hold a stale id and the home would match its rule.
+		if ( is_front_page() && 'page' === get_option( 'show_on_front' ) ) {
 			$front = (int) get_option( 'page_on_front' );
 			if ( $front ) {
 				return $front;
 			}
 		}
-		$id = get_queried_object_id();
-		return (int) $id;
+		// Only a single post/page (or the posts page) is an ID source: on archives the
+		// queried object is a term or a user, whose id could collide with a post id.
+		if ( is_singular() || ( is_home() && (int) get_option( 'page_for_posts' ) ) ) {
+			return (int) get_queried_object_id();
+		}
+		return 0;
 	}
 
 	/**

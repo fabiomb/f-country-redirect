@@ -10,8 +10,99 @@
 	width: 160px;
 }
 
-.fcr-wrap .fcr-dest-page {
-	max-width: 220px;
+/* Searchable page selector (combobox). */
+.fcr-page-picker {
+	position: relative;
+	display: inline-block;
+	vertical-align: middle;
+}
+
+.fcr-wrap .fcr-page-search {
+	width: 260px;
+	padding-right: 26px;
+}
+
+.fcr-page-clear {
+	position: absolute;
+	top: 50%;
+	right: 4px;
+	transform: translateY(-50%);
+	padding: 2px 5px;
+	border: 0;
+	background: none;
+	color: #787c82;
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.fcr-page-clear:hover,
+.fcr-page-clear:focus {
+	color: #d63638;
+}
+
+.fcr-page-results {
+	position: absolute;
+	z-index: 100;
+	top: 100%;
+	left: 0;
+	min-width: 100%;
+	width: max-content;
+	max-width: 440px;
+	max-height: 260px;
+	overflow-y: auto;
+	margin: 2px 0 0;
+	padding: 0;
+	list-style: none;
+	background: #fff;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+}
+
+.fcr-page-results[hidden],
+.fcr-page-clear[hidden] {
+	display: none;
+}
+
+.fcr-page-results li {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	margin: 0;
+	padding: 6px 10px;
+	cursor: pointer;
+}
+
+.fcr-page-results li[role="option"]:hover,
+.fcr-page-results li.is-active {
+	background: #2271b1;
+	color: #fff;
+}
+
+.fcr-page-results li.fcr-page-empty {
+	color: #646970;
+	cursor: default;
+}
+
+.fcr-page-meta {
+	margin-left: auto;
+	color: #646970;
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+.fcr-page-results li.is-active .fcr-page-meta,
+.fcr-page-results li[role="option"]:hover .fcr-page-meta {
+	color: #f0f0f1;
+}
+
+.fcr-page-state {
+	padding: 0 5px;
+	border-radius: 3px;
+	background: #f0f0f1;
+	color: #50575e;
+	font-size: 11px;
 }
 
 .fcr-wrap .fcr-dest-url {
@@ -56,7 +147,43 @@
 	height: 100%;
 	width: 0;
 	background: #2271b1;
-	transition: width 0.3s ease;
+}
+
+/* Indeterminate: the download reports no real progress. */
+.fcr-progress.is-working .fcr-progress-bar span {
+	width: 30%;
+	animation: fcr-indeterminate 1.2s ease-in-out infinite;
+}
+
+.fcr-progress.is-done .fcr-progress-bar span {
+	width: 100%;
+	background: #00a32a;
+}
+
+.fcr-progress.is-error .fcr-progress-bar span {
+	width: 100%;
+	background: #d63638;
+}
+
+.fcr-progress.is-error .fcr-progress-text {
+	color: #d63638;
+}
+
+@keyframes fcr-indeterminate {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(340%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fcr-progress.is-working .fcr-progress-bar span {
+		width: 100%;
+		opacity: 0.6;
+		animation: none;
+	}
 }
 
 .fcr-progress-text {
@@ -67,4 +194,49 @@
 .fcr-notes li {
 	list-style: disc;
 	margin-left: 18px;
+}
+
+.fcr-messages li {
+	list-style: disc;
+	margin-left: 18px;
+}
+
+.fcr-wrap .fcr-warning {
+	color: #8a2424;
+}
+
+.fcr-diag-table th {
+	width: 220px;
+}
+
+.fcr-health-warning td {
+	color: #8a5a00;
+}
+
+.fcr-health-error td {
+	color: #d63638;
+	font-weight: 600;
+}
+
+.fcr-regions {
+	margin-top: 6px;
+}
+
+.fcr-regions ul {
+	margin: 6px 0 0 18px;
+	list-style: disc;
+}
+
+.fcr-wrap .fcr-hreflang {
+	width: 110px;
+}
+
+.fcr-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 24px;
+}
+
+.fcr-tools form {
+	flex: 1 1 320px;
 }

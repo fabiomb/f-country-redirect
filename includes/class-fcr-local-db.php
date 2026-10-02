@@ -15,7 +15,17 @@ defined( 'ABSPATH' ) || exit;
  */
 class FCR_Local_Db {
 
-	const DB_FILENAME = 'db.mmdb';
+	/** Filename used up to 1.1.2 (guessable, migrated to a random name). */
+	const LEGACY_FILENAME = 'db.mmdb';
+
+	/** Option holding the random database filename. */
+	const FILENAME_OPTION = 'fcr_db_filename';
+
+	/** Well-known IP that every country database must resolve (validation). */
+	const SANITY_IP = '8.8.8.8';
+
+	/** Transient that marks a database download in progress (10 minutes max). */
+	const LOCK = 'fcr_db_updating';
 
 	/** @var FCR_Mmdb_Reader|null Cached reader for the current request. */
 	private static $reader = null;
@@ -23,18 +33,83 @@ class FCR_Local_Db {
 	/** @var bool Whether opening the reader already failed this request. */
 	private static $failed = false;
 
+	/** @var bool Whether the last download had to skip SSL verification. */
+	private static $insecure_download = false;
+
 	/**
-	 * Data directory inside uploads.
+	 * Data directory: FCR_DATA_DIR when defined, otherwise inside uploads.
 	 *
 	 * @return string
 	 */
 	public static function data_dir() {
-		$uploads = wp_upload_dir();
-		$dir     = trailingslashit( $uploads['basedir'] ) . 'f-country-redirect';
+		if ( defined( 'FCR_DATA_DIR' ) && '' !== (string) FCR_DATA_DIR ) {
+			$dir = untrailingslashit( (string) FCR_DATA_DIR );
+		} else {
+			$uploads = wp_upload_dir();
+			$dir     = trailingslashit( $uploads['basedir'] ) . 'f-country-redirect';
+		}
 		if ( ! file_exists( $dir ) ) {
 			wp_mkdir_p( $dir );
+			self::protect( $dir );
 		}
 		return trailingslashit( $dir );
+	}
+
+	/**
+	 * Write the files that block web access to the data directory when missing.
+	 *
+	 * Called on directory creation, on update() and on the admin database screen,
+	 * never on front-end lookups.
+	 *
+	 * @param string|null $dir Directory; defaults to data_dir().
+	 * @return void
+	 */
+	public static function protect( $dir = null ) {
+		$dir = trailingslashit( null === $dir ? self::data_dir() : $dir );
+		if ( ! is_dir( $dir ) ) {
+			return;
+		}
+
+		$files = array(
+			'.htaccess' => "# F Country Redirect: deny web access to the local database.\n"
+				. "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n"
+				. "<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n",
+			'index.php' => "<?php // Silence is golden.\n",
+		);
+		foreach ( $files as $name => $content ) {
+			if ( ! file_exists( $dir . $name ) ) {
+				@file_put_contents( $dir . $name, $content ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			}
+		}
+	}
+
+	/**
+	 * Non-guessable database filename (db-<random>.mmdb), stored in an option.
+	 *
+	 * Migrates the legacy db.mmdb by renaming it the first time.
+	 *
+	 * @return string
+	 */
+	public static function db_filename() {
+		$name = get_option( self::FILENAME_OPTION, '' );
+		if ( is_string( $name ) && preg_match( '/^db-[A-Za-z0-9]{12}\.mmdb$/', $name ) ) {
+			return $name;
+		}
+
+		$dir = self::data_dir();
+		self::protect( $dir ); // One-time on upgrade: existing directories had no protection files.
+
+		$name   = 'db-' . wp_generate_password( 12, false ) . '.mmdb';
+		$legacy = $dir . self::LEGACY_FILENAME;
+		if ( is_file( $legacy ) ) {
+			// Only the request that moves the file stores the name, so a concurrent
+			// migration cannot leave the option pointing to a missing file.
+			if ( ! @rename( $legacy, $dir . $name ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+				return self::LEGACY_FILENAME;
+			}
+		}
+		update_option( self::FILENAME_OPTION, $name, true );
+		return $name;
 	}
 
 	/**
@@ -43,7 +118,17 @@ class FCR_Local_Db {
 	 * @return string
 	 */
 	public static function db_path() {
-		return self::data_dir() . self::DB_FILENAME;
+		return self::data_dir() . self::db_filename();
+	}
+
+	/**
+	 * Path for a temporary working file, sharing the random prefix of the database.
+	 *
+	 * @param string $suffix File suffix (e.g. 'download.tmp').
+	 * @return string
+	 */
+	private static function work_path( $suffix ) {
+		return self::data_dir() . substr( self::db_filename(), 0, -5 ) . '-' . $suffix;
 	}
 
 	/**
@@ -56,12 +141,13 @@ class FCR_Local_Db {
 	}
 
 	/**
-	 * Active local source implied by the selected provider.
+	 * Active local source implied by the selected provider (or the fallback of the
+	 * server / CDN provider).
 	 *
-	 * @return string|null 'ipinfo' | 'maxmind' | null (API-only).
+	 * @return string|null 'ipinfo' | 'maxmind' | null (no local database).
 	 */
 	public static function active_source() {
-		switch ( FCR_Settings::get( 'provider' ) ) {
+		switch ( FCR_Geolocation::ip_provider_key() ) {
 			case 'ipinfo_local':
 				return 'ipinfo';
 			case 'maxmind_local':
@@ -95,6 +181,19 @@ class FCR_Local_Db {
 			return null;
 		}
 		return self::$reader;
+	}
+
+	/**
+	 * Close the cached reader (releasing its file handle) and clear the failure flag.
+	 *
+	 * @return void
+	 */
+	private static function reset_reader() {
+		if ( null !== self::$reader ) {
+			self::$reader->close();
+		}
+		self::$reader = null;
+		self::$failed = false;
 	}
 
 	/**
@@ -232,7 +331,7 @@ class FCR_Local_Db {
 	/**
 	 * Download the active source and install it as the local database.
 	 *
-	 * @return array|WP_Error info() on success.
+	 * @return array|WP_Error info() plus 'insecure' (bool) on success.
 	 */
 	public static function update() {
 		$source = self::active_source();
@@ -252,8 +351,8 @@ class FCR_Local_Db {
 			}
 		}
 
-		$dir = self::data_dir();
-		$tmp = $dir . 'download.tmp';
+		self::protect();
+		$tmp = self::work_path( 'download.tmp' );
 		self::safe_unlink( $tmp );
 
 		// ipinfo also accepts the token via Authorization header (the query token can be
@@ -264,7 +363,7 @@ class FCR_Local_Db {
 			return $download;
 		}
 
-		$staged = $dir . self::DB_FILENAME . '.new';
+		$staged = self::db_path() . '.new';
 		self::safe_unlink( $staged );
 		$prepared = ( 'maxmind' === $source )
 			? self::extract_maxmind( $tmp, $staged )
@@ -282,23 +381,83 @@ class FCR_Local_Db {
 			return $valid;
 		}
 
-		// Atomically replace the previous file.
-		self::$reader = null;
-		self::$failed = false;
-		if ( ! @rename( $staged, self::db_path() ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		// Atomically replace the previous file. Readers keep the file open while a
+		// request runs: close ours, and on Windows (which cannot replace an open file)
+		// retry briefly while other requests finish.
+		self::reset_reader();
+		$installed = false;
+		for ( $attempt = 0; $attempt < 10 && ! $installed; $attempt++ ) {
+			if ( $attempt > 0 ) {
+				usleep( 200000 );
+			}
+			$installed = @rename( $staged, self::db_path() ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		if ( ! $installed ) {
 			self::safe_unlink( $staged );
 			return new WP_Error( 'fcr_install', __( 'No se pudo instalar la base descargada.', 'f-country-redirect' ) );
 		}
 
 		update_option( 'fcr_db_source', $source );
 		update_option( 'fcr_last_import', time() );
+		FCR_Geolocation::bump_cache_generation(); // Answers from the previous file are stale.
+		FCR_Auto_Update::schedule();              // Next automatic run: one interval from now.
 
-		return self::info();
+		$info             = self::info();
+		$info['insecure'] = self::$insecure_download; // Downloaded without SSL verification.
+		return $info;
 	}
 
 	/**
-	 * Download a URL to a file (streamed), with optional Bearer auth and a localhost
-	 * SSL fallback. Reports the HTTP status and a text snippet on failure.
+	 * update() under the shared lock, so the admin button and the automatic update
+	 * (WP-Cron) never run two downloads at once. The lock is always released.
+	 *
+	 * @return array|WP_Error update() result, or WP_Error 'fcr_locked' while another
+	 *                        update holds the lock.
+	 */
+	public static function update_with_lock() {
+		if ( self::is_locked() ) {
+			return new WP_Error( 'fcr_locked', __( 'Ya hay una actualización en curso. Esperá a que termine.', 'f-country-redirect' ) );
+		}
+		set_transient( self::LOCK, time(), 10 * MINUTE_IN_SECONDS );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 0 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+		wp_raise_memory_limit( 'admin' );
+
+		try {
+			return self::update();
+		} finally {
+			delete_transient( self::LOCK );
+		}
+	}
+
+	/**
+	 * Whether a database update holds the lock.
+	 *
+	 * @return bool
+	 */
+	public static function is_locked() {
+		return false !== get_transient( self::LOCK );
+	}
+
+	/**
+	 * Whether a download may be retried without SSL verification.
+	 *
+	 * Only on 'local' environments or when FCR_ALLOW_INSECURE_DOWNLOAD is defined as true.
+	 *
+	 * @return bool
+	 */
+	private static function allow_insecure_download() {
+		if ( 'local' === wp_get_environment_type() ) {
+			return true;
+		}
+		return defined( 'FCR_ALLOW_INSECURE_DOWNLOAD' ) && FCR_ALLOW_INSECURE_DOWNLOAD;
+	}
+
+	/**
+	 * Download a URL to a file (streamed), with optional Bearer auth. Retries without
+	 * SSL verification only when allow_insecure_download() permits it.
+	 * Reports the HTTP status and a text snippet on failure.
 	 *
 	 * @param string $url    Source URL.
 	 * @param string $dest   Destination path.
@@ -318,14 +477,24 @@ class FCR_Local_Db {
 			$args['headers']['Authorization'] = 'Bearer ' . $bearer;
 		}
 
-		$res = wp_remote_get( $url, $args );
+		self::$insecure_download = false;
+		$res                     = wp_remote_get( $url, $args );
 
 		if ( is_wp_error( $res ) ) {
 			$msg = $res->get_error_message();
 			if ( false !== stripos( $msg, 'SSL' ) || false !== stripos( $msg, 'certificate' ) ) {
 				self::safe_unlink( $dest );
-				$args['sslverify'] = false; // Common on local XAMPP without a CA bundle.
-				$res               = wp_remote_get( $url, $args );
+				if ( ! self::allow_insecure_download() ) {
+					return new WP_Error(
+						'fcr_ssl',
+						/* translators: %s: SSL error message. */
+						sprintf( __( 'No se pudo verificar el certificado SSL del servidor de descarga: %s. Actualizá el CA bundle del servidor (o configurá curl.cainfo / openssl.cafile en php.ini). Si no podés, definí FCR_ALLOW_INSECURE_DOWNLOAD en wp-config.php bajo tu responsabilidad.', 'f-country-redirect' ), $msg )
+					);
+				}
+				// Local XAMPP without a CA bundle, or explicit opt-in.
+				$args['sslverify']       = false;
+				$res                     = wp_remote_get( $url, $args );
+				self::$insecure_download = ! is_wp_error( $res );
 			}
 		}
 
@@ -412,7 +581,7 @@ class FCR_Local_Db {
 			return new WP_Error( 'fcr_no_phar', __( 'La extensión Phar de PHP es necesaria para extraer la base de MaxMind (.tar.gz).', 'f-country-redirect' ) );
 		}
 
-		$targz = self::data_dir() . 'maxmind-download.tar.gz';
+		$targz = self::work_path( 'maxmind-download.tar.gz' );
 		self::safe_unlink( $targz );
 		if ( ! @copy( $tmp, $targz ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 			return new WP_Error( 'fcr_copy', __( 'No se pudo guardar el paquete de MaxMind.', 'f-country-redirect' ) );
@@ -454,11 +623,24 @@ class FCR_Local_Db {
 	private static function validate_mmdb( $path ) {
 		try {
 			require_once FCR_PATH . 'includes/class-fcr-mmdb-reader.php';
-			new FCR_Mmdb_Reader( $path );
+			$reader = new FCR_Mmdb_Reader( $path );
 		} catch ( Exception $e ) {
 			$snippet = self::file_head_text( $path );
 			/* translators: 1: reader error, 2: server message snippet. */
 			return new WP_Error( 'fcr_invalid', trim( sprintf( __( 'El archivo descargado no es un MMDB válido (%1$s). %2$s', 'f-country-redirect' ), $e->getMessage(), $snippet ) ) );
+		}
+
+		// Sanity lookup: a file that parses but cannot place a well-known IP (corrupt
+		// data, or an ASN-only database) would silently never redirect anyone.
+		$country = self::extract_country( $reader->lookup( self::SANITY_IP ) );
+		$reader->close(); // Release the handle before the file is renamed (Windows).
+		unset( $reader );
+		if ( null === $country ) {
+			return new WP_Error(
+				'fcr_invalid',
+				/* translators: %s: IP address used for the check. */
+				sprintf( __( 'El archivo descargado se puede leer, pero no devuelve un país para %s: no es una base de países válida o está dañada.', 'f-country-redirect' ), self::SANITY_IP )
+			);
 		}
 		return true;
 	}
@@ -517,11 +699,11 @@ class FCR_Local_Db {
 	 * @return void
 	 */
 	public static function delete() {
-		self::$reader = null;
-		self::$failed = false;
+		self::reset_reader();
 		self::safe_unlink( self::db_path() );
 		delete_option( 'fcr_db_source' );
 		delete_option( 'fcr_last_import' );
+		FCR_Geolocation::bump_cache_generation();
 	}
 
 	/**
